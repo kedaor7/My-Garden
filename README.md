@@ -23,7 +23,7 @@ A beautiful, feature-rich Progressive Web Application (PWA) and Android app desi
 ## 📥 Download
 
 - **Android (8.0+):** download the APK from the [Releases](../../releases) page. Older versions are available there too.
-- **iPhone:** host the web version (for example with GitHub Pages), open it in Safari, then choose **Add to Home Screen**.
+- **iPhone:** host the web version (for example with GitHub Pages) https://kedaor7.github.io/My-Garden , open it in Safari, then choose **Add to Home Screen**.
 
 ## 🚀 Run the web version
 
@@ -34,6 +34,7 @@ python3 -m http.server 8000
 ```
 
 Open http://localhost:8000. Demo account: `user` / `123`.
+or Open https://kedaor7.github.io/My-Garden
 
 ## ⚠️ Important: back up your data
 
