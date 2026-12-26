@@ -4,13 +4,27 @@
    ========================================= */
 
 const APP_NAME = 'Catatan Tanaman';
-const CACHE_NAME = 'tanaman-cache-v1';
+const CACHE_NAME = 'tanaman-cache-v81';
 
 // Daftar file yang akan disimpan untuk mode offline
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
+  './css/style.css',
+  './css/ios27.css',
+  './css/ios27-dialogs.css',
+  './css/ios27-extras.css',
+  './css/ios27-native.css',
+  './css/ios27-auth.css',
+  './js/script.js',
+  './js/vendor/lottie_light.min.js',
+  './assets/opening.json',
+  './js/photo-editor.js',
+  './js/gallery-gestures.js',
+  './js/ui-icons.js',
+  './js/appearance-page.js',
+  './js/map-draw.js',
   'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'
   // Jika kamu punya file CSS atau JS eksternal lain, tambahkan di sini
 ];

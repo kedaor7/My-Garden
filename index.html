@@ -14,8 +14,40 @@
 <meta name="mobile-web-app-capable" content="yes">
 
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/ios27.css">
+  <link rel="stylesheet" href="css/ios27-dialogs.css">
+  <link rel="stylesheet" href="css/ios27-extras.css">
+  <link rel="stylesheet" href="css/ios27-native.css">
+  <link rel="stylesheet" href="css/ios27-auth.css">
 </head>
 <body>
+<div id="opening" aria-hidden="true"><div id="opening-anim"></div><p>My Garden</p><small>developed by randa</small></div>
+<style>
+#opening{position:fixed;inset:0;z-index:10000000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,#1B5E3A 0,#0B2A1B 48%,#04100A 100%);color:#fff;transition:opacity .45s,transform .45s}
+#opening.done{opacity:0;transform:scale(1.08);pointer-events:none}
+#opening-anim{width:290px;height:290px;filter:drop-shadow(0 0 26px rgba(242,204,115,.28))}
+#opening p{margin:14px 0 0;font:800 34px -apple-system,system-ui,sans-serif;letter-spacing:.5px;background:linear-gradient(100deg,#fff 35%,#F2CC73 50%,#fff 65%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:opening-title 1s 1.4s both,opening-shine 1.8s 2.2s 2 both}
+#opening small{position:absolute;bottom:calc(34px + env(safe-area-inset-bottom,0px));font:600 12px -apple-system,system-ui,sans-serif;letter-spacing:3px;color:#F2CC73;animation:opening-title 1s 2.4s both}
+@keyframes opening-title{from{opacity:0;transform:translateY(16px)}}
+@keyframes opening-shine{from{background-position:100% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){#opening p,#opening small{animation:none}}
+</style>
+<script src="js/vendor/lottie_light.min.js"></script>
+<script>
+(function(){
+  var el=document.getElementById('opening');
+  function close(){el.classList.add('done');setTimeout(function(){el.remove()},450)}
+  var timer=setTimeout(close,6500);
+  el.onclick=close;
+  try{if(localStorage.getItem('opt_splash')==='off'){clearTimeout(timer);return el.remove()}}catch(e){}
+  if(!window.lottie)return close();
+  var still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var a=lottie.loadAnimation({container:document.getElementById('opening-anim'),renderer:'svg',loop:false,autoplay:!still,path:'assets/opening.json'});
+  a.addEventListener('DOMLoaded',function(){if(still){a.goToAndStop(299,true);setTimeout(close,1500)}});
+  a.addEventListener('complete',function(){clearTimeout(timer);close()});
+  a.addEventListener('data_failed',close);
+})();
+</script>
 
 <!-- HEADER BARU FULL 1 BARIS (A3) -->
 <div class="dashboard-header" style="
@@ -39,7 +71,7 @@
 
     <!-- KANAN: TOMBOL TAMBAH & SETTINGS -->
     <div style="display: flex; gap: 10px;">
-        <button id="add-record-btn" onclick="showAddRecordOptions()">➕</button>
+        <button id="add-record-btn" onclick="showAddRecordOptions()" aria-label="Tambah catatan"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
 <button id="settings-btn" onclick="toggleSettings()" style="background: transparent; border: none; padding: 4px; cursor: pointer; color: inherit; display: flex; align-items: center; justify-content: center;">
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="3"></circle>
@@ -56,23 +88,29 @@
 </div>
 
 <div id="login-screen">
-<div class="login-container">
-    <div style="font-size: 70px; margin-bottom: 10px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));">🪴</div>
-    <h1>My Garden</h1>
-    <p id="login-message">Kelola kebunmu dengan mudah.</p>
-    <p id="login-error" style="color: var(--accent-red); font-weight: 500; margin-top: -20px; margin-bottom: 20px; display: none;"></p>
-    
-    <input type="text" id="username" class="login-input" placeholder="Username">
-    <input type="password" id="password" class="login-input" placeholder="Password">
-    
-    <button class="login-button" onclick="handleLogin()">Masuk</button>
-    <button class="login-button" style="background: transparent; color: var(--primary-color); box-shadow: none; margin-top: 10px; font-weight: 600;" onclick="openRegisterModal()">Buat Akun Baru</button>
-</div>
+<div class="auth-bg" aria-hidden="true"><span class="auth-blob b1"></span><span class="auth-blob b2"></span><span class="auth-blob b3"></span></div>
+<main class="auth-shell">
+    <div class="auth-icon"><svg viewBox="0 0 48 48" width="50" height="50" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 41V23"/><path d="M24 25c0-7-5-11.5-13-11.5 0 8 5 12.500 13 11.500z" fill="rgba(255,255,255,.28)"/><path d="M24 21c0-6 4-10.500 12-10.500 0 7-4 11.500-12 10.500z" fill="rgba(255,255,255,.28)"/><path d="M16 41h16"/></svg></div>
+    <h1 class="auth-title">My Garden</h1>
+    <p id="login-message" class="auth-sub">Kelola kebunmu dengan mudah.</p>
+    <p id="login-error" class="auth-error" role="alert" style="display: none;"></p>
+
+    <div class="auth-card">
+    <div class="auth-group">
+        <label class="auth-row"><span class="auth-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span><input type="text" id="username" class="auth-field" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Username"></label>
+        <label class="auth-row"><span class="auth-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></span><input type="password" id="password" class="auth-field" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Password"><button type="button" class="auth-eye" data-target="password" aria-label="Tampilkan password" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5.6 19 2 12 2 12a18 18 0 0 1 4.1-5.2M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-2.2 3.2"/><path d="M14.1 14.1A3 3 0 0 1 9.9 9.9"/><line x1="2" y1="2" x2="22" y2="22"/></svg></button></label>
+    </div>
+
+    <button type="button" class="auth-primary" onclick="handleLogin()">Masuk</button>
+    <button type="button" class="auth-link" onclick="openRegisterModal()">Buat Akun Baru</button>
+    </div>
+    <p class="auth-foot">Data tersimpan hanya di perangkat ini</p>
+</main>
 </div>
 
 <div id="app" style="display: none;"> 
   <div class="ios-search-container">
-    <span class="ios-search-icon">🔍</span>
+    <span class="ios-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><line x1="15.5" y1="15.5" x2="21" y2="21"></line></svg></span>
     <input type="text" id="search-input" placeholder="Cari catatan, tanaman…">
 </div>
 
@@ -81,6 +119,7 @@
         </div>
     
     <div id="garden-list" style="display: none;">
+        <div class="ios-page-head"><h1>Kebun</h1><p>Kelola semua lahan tanam Anda</p></div>
         <div class="list-container" style="padding-top: 0; padding-bottom: 10px;">
             <button class="primary-action" style="margin-top: 0; padding: 14px; width: 100%;" onclick="openGardenModal()">➕ Tambah Kebun Baru</button>
         </div>
@@ -88,6 +127,7 @@
     </div>
     
         <div id="poison-list" style="display: none;">
+        <div class="ios-page-head"><h1>Racun</h1><p>Stok obat dan racun tanaman</p></div>
         <div class="list-container" style="padding-top: 0; padding-bottom: 10px;">
             <button class="primary-action" style="margin-top: 0; padding: 14px; width: 100%;" onclick="openPoisonModal()">️⚠️ Tambah Stok Racun</button>
         </div>
@@ -95,6 +135,7 @@
     </div>
 
     <div id="fertilizer-list" style="display: none;">
+        <div class="ios-page-head"><h1>Pupuk</h1><p>Pantau stok dan harga pupuk</p></div>
         <div class="list-container" style="padding-top: 0; padding-bottom: 10px;">
             <button class="primary-action" style="margin-top: 0; padding: 14px; width: 100%;" onclick="openFertilizerModal()">🛍️ Tambah Stok Pupuk</button>
         </div>
@@ -105,6 +146,7 @@
         </div>
     
     <div id="gallery-view" style="display: none;">
+        <div class="ios-page-head"><h1>Galeri</h1><p>Dokumentasi foto kebun Anda</p></div>
         <div class="list-container" style="padding-top: 0; padding-bottom: 10px;">
             <button class="primary-action" style="margin-top: 0; padding: 14px; width: 100%;" onclick="openGalleryModal()">🖼️ Tambah Foto Galeri Baru</button>
         </div>
@@ -135,14 +177,16 @@
 <div id="default-map-controls" style="position:absolute; right:10px; top:10px; display:flex; gap:4px; z-index:100; align-items: center; max-width: 98vw;">
     
     <div style="display:flex; gap:1px;">
-        <button class="nav-btn" onclick="zoomMap(1.2)" style="width:30px; height:30px; font-size:14px; padding:0;">＋</button>
-        <button class="nav-btn" onclick="zoomMap(0.8)" style="width:32px; height:32px; font-size:14px; padding:0;">－</button>
         <button id="btn-select-mode" class="nav-btn" onclick="toggleMultiSelect()" style="width:32px; height:32px; font-size:14px; padding:0;">✅</button>
         <button class="nav-btn" onclick="exportMapToImage()" style="width:32px; height:32px; font-size:14px; padding:0;">📸</button>
+        <button class="nav-btn" onclick="findTreeOnMap()" title="Cari pohon" style="width:32px; height:32px; font-size:14px; padding:0;">🔍</button>
+        <button class="nav-btn" onclick="fitMapToTrees()" title="Pas-kan semua pohon" style="width:32px; height:32px; font-size:14px; padding:0;">⤢</button>
+        <button class="nav-btn" onclick="showMapStats()" title="Statistik peta" style="width:32px; height:32px; font-size:14px; padding:0;">📊</button>
     </div>
 
     <div style="display:flex; gap:4px; align-items: center;">
         <button class="main-action-btn" onclick="addTreePrompt()" style="padding: 0 8px; height: 32px; font-size: 11px; white-space: nowrap;">🌱 Tambah</button>
+        <button class="main-action-btn" onclick="toggleMapDraw()" style="padding: 0 8px; height: 32px; font-size: 11px; background: #d97706; white-space: nowrap;">Gambar</button>
         <button class="main-action-btn" onclick="addNewText()" style="padding: 0 8px; height: 32px; font-size: 11px; background: #4f46e5; white-space: nowrap;">✎ Teks</button>
         <button class="close-btn" onclick="closeMapView()" style="padding: 0 8px; height: 32px; font-size: 11px; background: #dc2626; white-space: nowrap;">Tutup</button>
     </div>
@@ -308,15 +352,24 @@
 </div>
 
 <div id="register-modal" class="modal">
-<div class="modal-content">
-    <h2 style="margin-top: 0;">Daftar Akun Baru</h2>
-    <form id="register-form" onsubmit="handleRegister(event)">
-        <div class="form-group"><label for="reg-username">Username <span style="color: var(--accent-red);">*</span></label><input type="text" id="reg-username" required></div>
-        <div class="form-group"><label for="reg-password">Password <span style="color: var(--accent-red);">*</span></label><input type="password" id="reg-password" required></div>
-        <div class="form-actions">
-            <button type="submit" class="save-btn">Daftar</button>
-        <button type="button" class="cancel-btn" onclick="handleCancelRegistration()">Batal</button>
-
+<div class="modal-content auth-sheet">
+    <div class="auth-sheet-head">
+        <div class="auth-icon is-small"><svg viewBox="0 0 48 48" width="30" height="30" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 41V23"/><path d="M24 25c0-7-5-11.5-13-11.5 0 8 5 12.500 13 11.500z" fill="rgba(255,255,255,.28)"/><path d="M24 21c0-6 4-10.500 12-10.500 0 7-4 11.500-12 10.500z" fill="rgba(255,255,255,.28)"/><path d="M16 41h16"/></svg></div>
+        <h2>Buat Akun</h2>
+        <p>Akun dan data kebunmu disimpan di perangkat ini.</p>
+    </div>
+    <form id="register-form" onsubmit="handleRegister(event)" autocomplete="on">
+        <div class="auth-group">
+            <label class="auth-row" for="reg-username"><span class="auth-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span><input type="text" id="reg-username" class="auth-field" placeholder="Username" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+            <label class="auth-row" for="reg-password"><span class="auth-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></span><input type="password" id="reg-password" class="auth-field" placeholder="Password" required autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="button" class="auth-eye" data-target="reg-password" aria-label="Tampilkan password" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5.6 19 2 12 2 12a18 18 0 0 1 4.1-5.2M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-2.2 3.2"/><path d="M14.1 14.1A3 3 0 0 1 9.9 9.9"/><line x1="2" y1="2" x2="22" y2="22"/></svg></button></label>
+            <label class="auth-row" for="reg-confirm"><span class="auth-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></span><input type="password" id="reg-confirm" class="auth-field" placeholder="Ulangi password" required autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
+        </div>
+        <div class="auth-meter" id="reg-meter" data-level="0"><span></span><span></span><span></span></div>
+        <p class="auth-hint" id="reg-hint" aria-live="polite">Gunakan 8 karakter atau lebih agar lebih aman.</p>
+        <p class="auth-error" id="reg-error" role="alert" hidden></p>
+        <div class="auth-actions">
+            <button type="submit" class="auth-primary">Daftar</button>
+            <button type="button" class="auth-secondary" onclick="handleCancelRegistration()">Batal</button>
         </div>
     </form>
 </div>
@@ -549,7 +602,7 @@
  backdrop-filter: blur(12px); display:none; z-index:9998;" onclick="closeAvatarMenu()"></div>
 
 <div id="avatarMenu" style="
- position: fixed; bottom: -420px; left: 0; right: 0;
+ position: fixed; bottom: -110vh; left: 0; right: 0;
  background: rgba(28,28,28,0.92); padding: 20px;
  border-top-left-radius: 28px; border-top-right-radius: 28px;
  display: flex; flex-direction: column; gap: 14px;
@@ -590,5 +643,10 @@
   
 
 <script src="js/script.js"></script>
+<script src="js/photo-editor.js"></script>
+<script src="js/gallery-gestures.js"></script>
+<script src="js/ui-icons.js"></script>
+<script src="js/appearance-page.js"></script>
+<script src="js/map-draw.js"></script>
 </body>
 </html>
