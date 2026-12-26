@@ -299,10 +299,10 @@ function formatText(command, value = null) {
     if (command === 'hiliteColor') {
         const currentColor = document.queryCommandValue('backColor');
         
-        const hasColor = currentColor && currentColor !== 'rgba(0, 0, 0, 0)' && currentColor !== 'transparent' && currentColor !== 'initial';
+        const hasColor = isHighlight(currentColor);
 
         if (hasColor) {
-            document.execCommand('backColor', false, 'initial');
+            if (!leaveHighlight()) document.execCommand('backColor', false, 'transparent');
             showToast('Stabilo Mati');
         } else {
             document.execCommand('backColor', false, '#fff2a8');
@@ -331,6 +331,28 @@ function formatText(command, value = null) {
 }
 
 
+// warna asli stabilo ATAU warna tampilannya (CSS)
+function isHighlight(color) {
+    return /255, 242, 168|255, 204, 0/.test(color || '');
+}
+
+// Kursor tanpa seleksi di dalam stabilo: pindahkan ke luar span supaya ketikan berikutnya polos
+function leaveHighlight() {
+    const sel = getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return false;
+    const node = sel.anchorNode;
+    const mark = (node.nodeType === 1 ? node : node.parentElement).closest('#rich-notes-editor [style*="background-color"]');
+    if (!mark || !isHighlight(mark.style.backgroundColor)) return false;
+    const rest = sel.getRangeAt(0).cloneRange();
+    rest.setEndAfter(mark);
+    const tail = rest.extractContents();
+    const gap = document.createTextNode('\u200B');
+    mark.after(gap);
+    if (tail.textContent) gap.after(tail);
+    sel.collapse(gap, 1);
+    return true;
+}
+
 function updateToolbarState() {
     const buttons = document.querySelectorAll('.format-btn');
     
@@ -342,13 +364,7 @@ function updateToolbarState() {
         if (cmd === 'hiliteColor') {
             const bg = document.queryCommandValue('backColor');
             // Cek spesifik: Aktif HANYA jika ada warna dan BUKAN transparan/putih/null
-            isActive = bg && 
-                       bg !== 'rgba(0, 0, 0, 0)' && 
-                       bg !== 'transparent' && 
-                       bg !== 'initial' && 
-                       bg !== 'null' && 
-                       bg !== 'windowtext' &&
-                       bg !== 'rgb(255, 255, 255)'; // Tambahan agar putih tidak dianggap stabilo
+            isActive = isHighlight(bg);
         } else if (val) {
             isActive = document.queryCommandValue(cmd) === val;
         } else {
@@ -423,16 +439,30 @@ document.addEventListener('touchend', () => {
 
 
 window.insertImageToNoteEditor = function(input) {
-    if (input.files && input.files[0]) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const imgHtml = `<br><img src="${e.target.result}" style="max-width: 100%; height: auto; border-radius: 8px; margin: 10px 0; display: block;"><br>`;
-            document.getElementById('rich-notes-editor').focus();
-            document.execCommand('insertHTML', false, imgHtml);
-            input.value = ""; // reset
-        };
-        reader.readAsDataURL(input.files[0]);
-    }
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+        const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        const editor = document.getElementById('rich-notes-editor');
+        editor.focus();
+        const sel = getSelection();
+        if (noteRange) { sel.removeAllRanges(); sel.addRange(noteRange); }
+        document.execCommand('insertHTML', false, `<img src="${canvas.toDataURL('image/jpeg', 0.82)}" style="max-width:100%;border-radius:12px;display:block;margin:10px 0"><br>`);
+        updateNoteCount();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); showToast('Foto tidak bisa dibaca'); };
+    img.src = url;
 };
 
 
@@ -1217,7 +1247,7 @@ function showFinanceDetail(id) {
         </div>
         <button type="button" class="cancel-btn" style="width: 100%; margin-top: 10px;" onclick="closeModal('preview-modal')">Tutup</button>
     `;
-    openModal('preview-modal');
+    document.getElementById('preview-modal').classList.remove('is-note'); openModal('preview-modal');
 }
 
 
@@ -1346,7 +1376,7 @@ function setDialogColor(hex) {
 
 function addNewText() {
     window.currentEditingId = null; // WAJIB: biar dianggap teks baru
-    window.isTextLocked = false; 
+    isTextLocked = false; 
     document.getElementById('dialog-text-input').value = "";
     document.getElementById('text-dialog-overlay').style.display = 'flex';
 }
@@ -1375,7 +1405,7 @@ function confirmTextDialog() {
         textObj.content = content;
         textObj.color = color;
         textObj.fontSize = parseInt(size);
-        textObj.locked = window.isTextLocked || false;
+        textObj.locked = isTextLocked;
     } else {
         // MODE TAMBAH BARU
         const newText = {
@@ -1385,7 +1415,7 @@ function confirmTextDialog() {
             fontSize: parseInt(size),
             x: 150, // Muncul di koordinat awal
             y: 150,
-            locked: false
+            locked: isTextLocked
         };
         activeMap.texts.push(newText);
     }
@@ -1740,7 +1770,7 @@ async function initNotifServiceWorker() {
     }
 }
 
-async function sendMobileNotification(title, message) {
+async function sendMobileNotification(title, message, tag) {
     if (!("Notification" in window)) return;
     if (Notification.permission !== "granted") return;
 
@@ -1758,7 +1788,7 @@ async function sendMobileNotification(title, message) {
         requireInteraction: false,
 
         // BEHAVIOR
-        tag: 'jadwal-pemupukan',
+        tag: tag || 'jadwal-pemupukan',
         renotify: true,
 
         // DATA SAAT DIKLIK
@@ -1779,9 +1809,9 @@ function startReminderScanner() {
             const savedName = localStorage.getItem('userName') || 'Bos';
 
             reminders.forEach(rem => {
-                const remDate = rem.dateDue.split('T')[0];
+                const remDate = new Date(rem.dateDue).toLocaleDateString('en-CA');
 
-                if (remDate === todayStr && !rem.hasNotified) {
+                if (new Date(rem.dateDue) <= new Date() && !rem.hasNotified && 'Notification' in window && Notification.permission === 'granted') {
                     const garden = typeof gardens !== 'undefined' ? gardens.find(g => g.id === rem.gardenIdReference) : null;
                     const gardenName = garden ? garden.title : "Kebun";
 
@@ -1790,7 +1820,8 @@ function startReminderScanner() {
 
                     sendMobileNotification(
                         "Jadwal " + rem.title,
-                        personalMessage
+                        personalMessage,
+                        'pupuk-' + rem.id
                     );
 
                     rem.hasNotified = true;
@@ -1937,27 +1968,12 @@ function showToast(message, duration = 2000) {
     document.querySelectorAll('.app-toast').forEach(toast => toast.remove());
 
     const toast = document.createElement('div');
-    toast.className = 'app-toast';
+    toast.className = 'app-toast ios-toast';
+    toast.setAttribute('role', 'status');
     toast.textContent = message;
-
-    toast.style.cssText = `
-        position: fixed;
-        bottom: 50px;
-        left: 50%;
-        transform: translateX(-50%);
-        background-color: var(--card-bg);
-        color: var(--text-color);
-        padding: 10px 15px;
-        border-radius: 12px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-        z-index: 1000000082;
-        opacity: 0;
-        transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
-        font-size: 14px;
-        font-weight: 500;
-        max-width: 80%;
-        text-align: center;
-    `;
+    // Hanya posisi & animasi di sini; tampilan (kaca, warna, bentuk) ada di ios27-dialogs.css
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(-50%) translateY(10px)';
 
     document.body.appendChild(toast);
 
@@ -2066,53 +2082,31 @@ function getTreeAgeString(dateString) {
 
 function showCustomAlert(message, title = 'Perhatian') {
     const backdrop = document.createElement('div');
-    // Tambahkan style inline !important untuk z-index
-    backdrop.style.cssText = `
-        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-        background-color: rgba(0, 0, 0, 0.5);
-        display: flex; align-items: flex-end; justify-content: center;
-        z-index: 2147483647 !important; /* Nilai Z-Index Maksimum Browser */
-        opacity: 0; transition: opacity 0.2s ease-out;
-    `;
+    backdrop.className = 'ios-alert-backdrop';
 
     const box = document.createElement('div');
-    box.style.cssText = `
-        background-color: #fff; /* Atau var(--card-bg) */
-        color: #000; /* Atau var(--text-color) */
-        width: 90%; max-width: 400px;
-        border-radius: 14px;
-        padding: 20px;
-        margin-bottom: 30px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-        display: flex; flex-direction: column; gap: 10px;
-        text-align: center;
-    `;
-
-    if (document.body.classList.contains('dark-mode')) {
-        box.style.backgroundColor = '#1C1C1E';
-        box.style.color = '#FFFFFF';
-    }
+    box.className = 'ios-alert-box';
+    box.setAttribute('role', 'alertdialog');
 
     const titleEl = document.createElement('h3');
+    titleEl.className = 'ios-alert-title';
     titleEl.textContent = title;
-    titleEl.style.margin = '0 0 5px 0';
 
     const msgEl = document.createElement('p');
+    msgEl.className = 'ios-alert-msg';
     msgEl.textContent = message;
-    msgEl.style.margin = '0 0 15px 0';
-    msgEl.style.color = 'var(--secondary-text-color)';
 
     const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ios-alert-btn';
     btn.textContent = 'OK';
-    btn.style.cssText = `
-        background: #007AFF; color: white; border: none;
-        padding: 12px; border-radius: 10px; font-weight: bold; font-size: 16px;
-    `;
 
-    btn.onclick = () => {
-        backdrop.style.opacity = '0';
-        setTimeout(() => backdrop.remove(), 200);
+    const close = () => {
+        backdrop.classList.remove('is-open');
+        setTimeout(() => backdrop.remove(), 250);
     };
+    btn.onclick = close;
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
 
     box.appendChild(titleEl);
     box.appendChild(msgEl);
@@ -2120,10 +2114,7 @@ function showCustomAlert(message, title = 'Perhatian') {
     backdrop.appendChild(box);
     document.body.appendChild(backdrop);
 
-    // Animasi masuk
-    requestAnimationFrame(() => {
-        backdrop.style.opacity = '1';
-    });
+    requestAnimationFrame(() => backdrop.classList.add('is-open'));
 }
 
 /* ========================== END FITUR: UI UTILITIES ========================== */
@@ -2340,6 +2331,8 @@ document.getElementById('record-modal').querySelector('.modal-content').innerHTM
                 <div><input type="date" id="pupuk-reminder-date" title="Tanggal Pengingat"></div>
                 <div><input type="time" id="pupuk-reminder-time" title="Waktu Pengingat"></div>
             </div>
+                <label for="pupuk-reminder-every">Ulangi</label>
+                <select id="pupuk-reminder-every"><option value="0">Tidak diulang</option><option value="7">Tiap 7 hari</option><option value="10">Tiap 10 hari</option><option value="14">Tiap 14 hari</option><option value="30">Tiap 30 hari</option></select>
         </div>
     </div>
 </div>
@@ -2348,39 +2341,23 @@ document.getElementById('record-modal').querySelector('.modal-content').innerHTM
     <div class="form-group" style="margin-bottom: 5px;">
         <input type="text" id="note-custom-title" placeholder="Judul Catatan..." style="font-size: 22px !important; font-weight: 700; padding: 10px 0 !important; border-bottom: 1px solid rgba(125,125,125,0.2) !important; border-radius: 0 !important; background: transparent !important; margin-bottom: 15px; width: 100%;">
         
-<div id="notes-toolbar" style="display: flex; gap: 8px; margin-bottom: 15px; background: var(--secondary-bg); padding: 8px 12px; border-radius: 12px; overflow-x: auto; scrollbar-width: none; align-items: center;">
-    <button type="button" class="nav-btn format-btn" data-cmd="bold" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('bold')"><b>B</b></button>
-    <button type="button" class="nav-btn format-btn" data-cmd="italic" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('italic')"><i>I</i></button>
-    
-    <button type="button" class="nav-btn format-btn" data-cmd="strikeThrough" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('strikeThrough')"><s>S</s></button>
-
-    <div style="width: 1px; height: 20px; background: var(--border-color); margin: 0 4px;"></div>
-    
-    <button type="button" class="nav-btn" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="insertTimestamp()">📅</button>
-
-<button type="button" class="nav-btn format-btn" data-cmd="insertUnorderedList" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('insertUnorderedList')">✅</button>
-
-
-<button type="button" class="nav-btn format-btn" data-cmd="fontSize" data-val="7" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('fontSize', '7')">A++</button>
-<button type="button" class="nav-btn format-btn" data-cmd="fontSize" data-val="5" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('fontSize', '5')">A+</button>
-<button type="button" class="nav-btn format-btn" data-cmd="fontSize" data-val="3" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('fontSize', '3')">A-</button>
-
-<div style="width: 1px; height: 20px; background: var(--border-color); margin: 0 4px;"></div>
-
-<button type="button" class="nav-btn format-btn" data-cmd="hiliteColor" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('hiliteColor')">🖍️</button>
-
-
-    <button type="button" class="nav-btn format-btn" data-cmd="justifyLeft" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('justifyLeft')">⬅️</button>
-    <button type="button" class="nav-btn format-btn" data-cmd="justifyCenter" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('justifyCenter')">↔️</button>
-    <button type="button" class="nav-btn format-btn" data-cmd="justifyRight" style="min-width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-color); background: transparent;" onclick="formatText('justifyRight')">➡️</button>
-
-    <div style="width: 1px; height: 20px; background: var(--border-color); margin: 0 4px;"></div>
-
-    <input type="file" id="note-image-input" accept="image/*" style="display:none" onchange="insertImageToNoteEditor(this)">
-    <button type="button" class="nav-btn" style="min-width: 34px; height: 34px; border-radius: 8px; border: none; background: var(--primary-color); color: white;" onclick="document.getElementById('note-image-input').click()">📷</button>
+<div id="notes-toolbar" role="toolbar" aria-label="Format catatan">
+<button type="button" class="format-btn" data-cmd="insertUnorderedList" aria-label="Daftar centang" title="Daftar centang" onclick="toggleNoteChecklist()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5l2 2 3.5-4"/><path d="M3 17l2 2 3.5-4"/><path d="M12 7h9M12 17h9"/></svg></button>
+<button type="button" class="format-btn" data-cmd="bold" aria-label="Tebal" title="Tebal" onclick="formatText('bold')"><b>B</b></button>
+<button type="button" class="format-btn" data-cmd="italic" aria-label="Miring" title="Miring" onclick="formatText('italic')"><i>I</i></button>
+<button type="button" class="format-btn" data-cmd="strikeThrough" aria-label="Coret" title="Coret" onclick="formatText('strikeThrough')"><s>S</s></button>
+<button type="button" class="format-btn" data-cmd="hiliteColor" aria-label="Stabilo" title="Stabilo" onclick="formatText('hiliteColor')">🖍️</button>
+<button type="button" class="format-btn" data-cmd="fontSize" data-val="7" aria-label="Judul besar" title="Judul besar" onclick="formatText('fontSize', '7')">H1</button>
+<button type="button" class="format-btn" data-cmd="fontSize" data-val="5" aria-label="Subjudul" title="Subjudul" onclick="formatText('fontSize', '5')">H2</button>
+<button type="button" class="format-btn" data-cmd="fontSize" data-val="3" aria-label="Teks normal" title="Teks normal" onclick="formatText('fontSize', '3')">Aa</button>
+<button type="button" class="format-btn" data-cmd="justifyLeft" aria-label="Rata kiri" title="Rata kiri" onclick="formatText('justifyLeft')">⇤</button>
+<button type="button" class="format-btn" data-cmd="justifyCenter" aria-label="Rata tengah" title="Rata tengah" onclick="formatText('justifyCenter')">↔︎</button>
+<button type="button" class="format-btn" data-cmd="justifyRight" aria-label="Rata kanan" title="Rata kanan" onclick="formatText('justifyRight')">⇥</button>
+<button type="button" aria-label="Sisipkan waktu" title="Sisipkan waktu" onclick="insertTimestamp()">🕒</button>
+<button type="button" aria-label="Sisipkan foto" title="Sisipkan foto" onclick="document.getElementById('note-image-input').click()">📷</button>
 </div>
-
-        
+<input type="file" id="note-image-input" accept="image/*" hidden onchange="insertImageToNoteEditor(this)">
+<p id="note-count" aria-live="polite"></p>
         <div id="rich-notes-editor" contenteditable="true" placeholder="Mulai mengetik catatanmu..." style="min-height: 250px; background: transparent; color: var(--text-color); padding: 5px 0; border: none; outline: none; word-wrap: break-word; overflow-y: auto; font-size: 16px; line-height: 1.6;" onkeyup="updateToolbarState()" onmouseup="updateToolbarState()" ontouchend="updateToolbarState()" oninput="updateToolbarState()"></div>
     </div>
 </div>
@@ -2468,70 +2445,136 @@ document.getElementById('record-modal').querySelector('.modal-content').innerHTM
 // ** INJEKSI SETTINGS **
 // GANTI BAGIAN HTML SETTINGS DENGAN INI (Hanya bagian DATA & PRIVASI yang berubah signifikan)
 settingsView.innerHTML = `
-    <h2 style="font-size: 30px; font-weight: 700; margin: 0 15px 25px;">Pengaturan</h2>
-    
+    <div class="ios-page-head set-title"><h1>Pengaturan</h1></div>
+
+    <div class="set-hero" onclick="openAvatarMenu()">
+        <div class="set-hero-avatar" id="set-hero-avatar"></div>
+        <div class="set-hero-text">
+            <div class="set-hero-name"><span id="display-username"></span></div>
+            <div class="set-hero-sub" id="set-hero-sub">My Garden</div>
+        </div>
+        <span class="set-chev">›</span>
+    </div>
+
     <div class="settings-group">
-        <h3>AKUN ANDA</h3>
+        <h3>Akun</h3>
         <div class="settings-list">
-            <div class="setting-item">
-                <label>Username</label>
-                <div class="setting-action">
-                    <span id="display-username" style="font-weight: 600;"></span>
-                </div>
-            </div>
             <div class="setting-item" onclick="openChangeProfileModal()">
-                <label>Ubah Nama / Password</label>
-                <div class="setting-action">
-                    <span style="color: var(--secondary-text-color);">»</span>
-                </div>
+                <span class="set-ico bg-blue">👤</span>
+                <label>Ubah Nama & Password</label>
+                <div class="setting-action"><span class="set-chev">›</span></div>
             </div>
             <div class="setting-item" onclick="openAvatarMenu()">
+                <span class="set-ico bg-green">📷</span>
                 <label>Ubah Foto Profil</label>
-                <div class="setting-action">
-                    <span style="color: var(--secondary-text-color);">»</span>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="settings-group">
-        <h3>BANTUAN</h3>
-        <div class="settings-list">
-            <div class="setting-item" onclick="openAiAssistantModal()">
-                <label>🤖 Asisten AI Tanaman</label>
-                <div class="setting-action">
-                    <span style="color: var(--secondary-text-color);">Chat</span>
-                </div>
+                <div class="setting-action"><span class="set-chev">›</span></div>
             </div>
         </div>
     </div>
 
     <div class="settings-group">
-        <h3>TAMPILAN</h3>
+        <h3>Bantuan</h3>
+        <div class="settings-list">
+            <div class="setting-item" onclick="openAiAssistantModal()">
+                <span class="set-ico bg-purple">🤖</span>
+                <label>Asisten AI Tanaman</label>
+                <div class="setting-action"><span class="set-chev-text">Chat</span><span class="set-chev">›</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="settings-group">
+        <h3>Tampilan</h3>
         <div class="settings-list">
             <div class="setting-item">
-                <label for="mode-toggle-switch">Mode Gelap / Terang</label>
+                <span class="set-ico bg-indigo">🌙</span>
+                <label for="mode-toggle-switch">Mode Gelap</label>
                 <label class="switch">
                     <input type="checkbox" id="mode-toggle-switch">
                     <span class="slider"></span>
                 </label>
             </div>
+            <div class="setting-item set-accent-item">
+                <span class="set-ico bg-green">🔠</span>
+                <div class="set-accent-body">
+                    <label>Ukuran Teks</label>
+                    <div class="pref-seg" data-pref="text"><button type="button" data-v="small">Kecil</button><button type="button" data-v="">Normal</button><button type="button" data-v="large">Besar</button></div>
+                </div>
+            </div>
+            <div class="setting-item set-accent-item">
+                <span class="set-ico bg-green">🖼️</span>
+                <div class="set-accent-body">
+                    <label>Latar Aplikasi</label>
+                    <div class="pref-seg" data-pref="bg"><button type="button" data-v="">Bawaan</button><button type="button" data-v="daun">Daun</button><button type="button" data-v="senja">Senja</button><button type="button" data-v="laut">Laut</button><button type="button" data-v="anggur">Anggur</button><button type="button" data-v="sawah">Sawah</button><button type="button" data-v="tanah">Tanah</button></div>
+                </div>
+            </div>
+            <div class="setting-item set-accent-item">
+                <span class="set-ico bg-green">🌱</span>
+                <div class="set-accent-body">
+                    <label>Animasi Pembuka</label>
+                    <div class="pref-seg" data-pref="splash"><button type="button" data-v="">Nyala</button><button type="button" data-v="off">Mati</button></div>
+                </div>
+            </div>
+            <div class="setting-item set-accent-item">
+                <span class="set-ico bg-green">📳</span>
+                <div class="set-accent-body">
+                    <label>Getaran</label>
+                    <div class="pref-seg" data-pref="haptic"><button type="button" data-v="">Nyala</button><button type="button" data-v="off">Mati</button></div>
+                </div>
+            </div>
+            <div class="setting-item set-accent-item">
+                <span class="set-ico bg-green">🔲</span>
+                <div class="set-accent-body">
+                    <label>Sudut Kartu</label>
+                    <div class="pref-seg" data-pref="corner"><button type="button" data-v="">Bulat</button><button type="button" data-v="sharp">Tegas</button></div>
+                </div>
+            </div>
+            <div class="setting-item set-accent-item">
+                <span class="set-ico bg-green">🏷️</span>
+                <div class="set-accent-body">
+                    <label>Label Menu Bawah</label>
+                    <div class="pref-seg" data-pref="tabs"><button type="button" data-v="">Tampil</button><button type="button" data-v="off">Sembunyi</button></div>
+                </div>
+            </div>
+            <div class="setting-item set-accent-item">
+                <span class="set-ico bg-green">🧊</span>
+                <div class="set-accent-body">
+                    <label>Efek Kaca</label>
+                    <div class="pref-seg" data-pref="glass"><button type="button" data-v="">Nyala</button><button type="button" data-v="off">Mati</button></div>
+                </div>
+            </div>
+            <div class="setting-item set-accent-item">
+                <span class="set-ico bg-green">✨</span>
+                <div class="set-accent-body">
+                    <label>Gerak & Transisi</label>
+                    <div class="pref-seg" data-pref="motion"><button type="button" data-v="">Normal</button><button type="button" data-v="off">Dikurangi</button></div>
+                </div>
+            </div>
+            <div class="setting-item set-accent-item">
+                <span class="set-ico bg-pink">🎨</span>
+                <div class="set-accent-body">
+                    <label>Warna Aksen</label>
+                    <div class="accent-row" id="accent-row"></div>
+                </div>
+            </div>
         </div>
     </div>
 
     <div class="settings-group">
-        <h3>DATA & CLOUD</h3>
+        <h3>Data & Cadangan</h3>
         <div class="settings-list">
             <div class="setting-item" onclick="exportData()">
-                <label>Backup .json</label>
+                <span class="set-ico bg-blue">☁️</span>
+                <label>Cadangkan Data</label>
                 <div class="setting-action">
-                    <span style="color: var(--primary-color);">☁️ Export</span>
+                    <span style="color: var(--primary-color);">Ekspor</span><span class="set-chev">›</span>
                 </div>
             </div>
             <div class="setting-item" onclick="document.getElementById('import-file').click()">
-                <label>Restore .json (File / Drive)</label>
+                <span class="set-ico bg-orange">📂</span>
+                <label>Pulihkan Data</label>
                 <div class="setting-action">
-                    <span style="color: var(--primary-color);">📂 Import</span>
+                    <span style="color: var(--primary-color);">Impor</span><span class="set-chev">›</span>
                     <input type="file" id="import-file" style="display: none;" accept=".zip,.json">
                 </div>
             </div>
@@ -2539,24 +2582,23 @@ settingsView.innerHTML = `
     </div>
 
     <div class="settings-group">
-        <h3 style="color: var(--accent-red);">Account</h3>
+        <h3 style="color: var(--accent-red);">Zona Berbahaya</h3>
         <div class="settings-list">
             <div class="setting-item" onclick="confirmDeleteAccount()">
-                <label style="color: var(--accent-red);">Hapus Akun Permanen</label>
-                <div class="setting-action">
-                    <span>🗑️</span>
-                </div>
+                <span class="set-ico bg-red">🗑️</span>
+                <label style="color: var(--accent-red);">Hapus Akun</label>
+                <div class="setting-action"><span class="set-chev">›</span></div>
             </div>
         </div>
     </div>
 
     <div class="logout-action" style="padding: 0 15px;">
-        <button id="logout-btn" class="danger-btn" style="width: 100%;" onclick="showConfirmDialog('Logout', 'Anda yakin ingin keluar dari aplikasi?', handleLogout, null, 'danger')">Logout</button>
+        <button id="logout-btn" class="danger-btn" style="width: 100%;" onclick="showConfirmDialog('Logout', 'Anda yakin ingin keluar dari aplikasi?', handleLogout, null, 'danger')">Keluar</button>
     </div>
 
     <div style="text-align: center; margin-top: 30px; margin-bottom: 20px; opacity: 0.6;">
         <p style="font-size: 12px; color: var(--secondary-text-color); margin: 0; font-weight: 500;">
-            Developed by Randa ©2025
+            My Garden v3.1.0 · Developed by Randa ©2025
         </p>
     </div>
 `;
@@ -2590,17 +2632,24 @@ if (importFileInput) {
             'Konfirmasi Impor',
             'Data saat ini akan ditimpa dengan data dari file backup. Lanjutkan?',
             async () => {
+                const bar = backupProgress('Memulihkan data');
                 try {
-                    showToast("Membaca backup...");
+                    await bar.set(2, 'Membaca file…');
+                    const bytes = await readWithProgress(file, (done) => bar.paint(2 + done * 28, 'Membaca file…'));
                     let importedData;
 
                     if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
                         if (typeof JSZip === 'undefined') throw new Error('Pembaca ZIP belum tersedia. Periksa koneksi internet lalu coba lagi.');
-                        const zip = await JSZip.loadAsync(file);
+                        const zip = await JSZip.loadAsync(bytes);
+                        const total = Object.values(zip.files).filter(f => !f.dir).length || 1;
+                        let opened = 0;
                         const readJson = async (name) => {
                             const entry = zip.file(name);
                             if (!entry) return null;
-                            return JSON.parse(await entry.async('text'));
+                            const text = await entry.async('text', (meta) => bar.paint(30 + (opened + meta.percent / 100) / total * 45, 'Membuka isi backup…'));
+                            opened = Math.min(total, opened + 1);
+                            await bar.set(30 + opened / total * 45, 'Membuka isi backup…');
+                            return JSON.parse(text);
                         };
                         // Format ZIP baru: tiap fitur punya file JSON sendiri.
                         importedData = {
@@ -2640,7 +2689,8 @@ if (importFileInput) {
                         }
                     } else {
                         // Kompatibilitas dengan backup JSON versi lama.
-                        importedData = JSON.parse(await file.text());
+                        importedData = JSON.parse(new TextDecoder().decode(bytes));
+                        await bar.set(75, 'Membuka isi backup…');
                     }
 
                     if (!importedData || (!('records' in importedData) && !('gardens' in importedData) &&
@@ -2659,16 +2709,28 @@ if (importFileInput) {
                     fertilizers = (importedData.fertilizers || []).map(f => ({ ...f, isArchived: f.isArchived === true }));
                     poison = (importedData.poison || []).map(p => ({ ...p, isArchived: p.isArchived === true }));
 
+                    await bar.set(76, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`records_${loggedInUsername}`, records);
+                    await bar.set(78, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`gallery_${loggedInUsername}`, galleryPhotos);
+                    await bar.set(81, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`gardens_${loggedInUsername}`, gardens);
+                    await bar.set(83, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`reminders_${loggedInUsername}`, reminders);
+                    await bar.set(85, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`fertilizers_${loggedInUsername}`, fertilizers);
+                    await bar.set(88, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`poison_${loggedInUsername}`, poison);
+                    await bar.set(90, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`maps_${loggedInUsername}`, maps);
+                    await bar.set(92, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`finances_${loggedInUsername}`, finances);
+                    await bar.set(94, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`financeBooks_${loggedInUsername}`, financeBooks);
+                    await bar.set(97, 'Menyimpan ke perangkat…');
                     await dbHelper.set(`avatar_${loggedInUsername}`, avatar);
+                    await bar.finish('Data dipulihkan');
+
 
                     document.querySelectorAll('.app-toast').forEach(t => t.remove());
                     showCustomDialog('Impor Berhasil', 'Backup berhasil dipulihkan. File ZIP terpisah dan backup JSON lama didukung.');
@@ -2676,6 +2738,7 @@ if (importFileInput) {
                     else location.reload();
                 } catch (error) {
                     document.querySelectorAll('.app-toast').forEach(t => t.remove());
+                    bar.close();
                     showCustomDialog('Impor Gagal', 'Error: ' + error.message);
                 } finally {
                     event.target.value = '';
@@ -2699,6 +2762,7 @@ if (importFileInput) {
 
 function openModal(id) { 
     const modal = document.getElementById(id);
+    clearTimeout(modal._hideTimer); // batalkan penyembunyian dari closeModal yang masih tertunda
     modal.style.display = 'flex'; 
     setTimeout(() => {
          modal.classList.add('active');
@@ -2849,7 +2913,8 @@ function showAddRecordOptions() {
 function closeModal(id) { 
     const modal = document.getElementById(id);
     modal.classList.remove('active'); 
-    setTimeout(() => {
+    clearTimeout(modal._hideTimer);
+    modal._hideTimer = setTimeout(() => {
         modal.style.display = 'none';
     }, 300);
 }
@@ -2917,7 +2982,7 @@ function openAiAssistantModal() {
     const chatMessages = document.getElementById('chat-messages');
     if (chatMessages.children.length === 0) {
          addAiMessage("Halo! Saya Asisten AI Tanaman.");
-         addAiMessage(`Gunakan '/fitur untuk melihat fitur yang ada.`);
+         addAiMessage(`Ketik <b>/fitur</b> untuk melihat fitur yang ada.`);
     }
 }
 
@@ -3260,7 +3325,7 @@ const aiKnowledge = {
 
 // 3. LOGIKA HUMANIS & KONTEKSTUAL
 const aiPersona = {
-    Toxic: ["Lu kontol", "Lu memek", "anak anjing lo", "mentang mentang gw ai malah lu kata katain", "apalah si kontol ini"],
+    Toxic: ["Maaf, bahasa seperti itu tidak saya tanggapi. Yuk kita fokus ke kebunmu, tanya soal pupuk, panen, atau biaya ya.", "Saya lebih nyaman membahas kebun. Ada data pupuk, panen, atau catatan yang mau dicek?", "Coba pakai bahasa yang lebih sopan ya. Saya siap bantu soal tanaman dan keuangan kebun."],
     greetings: ["Halo Bos! Siap bantu urus kebun.", "Hadir. Gimana kondisi kebun hari ini?", "Oi Bos, ada yang bisa dibantu?", "Halo, Asisten siap 86."],
     agrees: ["Siap laksanakan!", "Copy that, beres.", "Oke, data diamankan.", "Mantap, udah dieksekusi."],
     confused: ["Waduh, gagal paham saya.", "Bisa pake bahasa lain Bos?", "Maksudnya gimana tuh?", "Otak saya belum nyampe situ Bos, coba lebih simpel."],
@@ -4010,7 +4075,7 @@ const aiV20 = {
         return '🗓️ **POLA PANEN BERDASARKAN HARI**\n' + rows.map(x=>`• ${x.name}: rata-rata ${ (x.total/x.count).toLocaleString('id-ID',{maximumFractionDigits:1}) } kg/catatan (${x.count} catatan)`).join('\n') + '\n\nIni hanya pola dari catatan yang ada; bukan bukti bahwa hari tertentu menyebabkan hasil lebih tinggi.';
     },
     help() {
-        return `🤖 **EINSTEIN OFFLINE AI V30.0**\nSaya bisa membantu membaca dan menganalisis data My Garden yang tersimpan di perangkat ini. Saya bukan GPT online: saya tidak punya pengetahuan umum seluas model besar, tidak mencari internet, dan tidak otomatis mengetahui kondisi lapangan.\n\n**Coba tanyakan:**\n• Ringkasan kebun / total panen / jumlah pohon\n• Analisis panen 7, 30, 90, atau 180 hari\n• Rekap panen 6 bulan\n• Kebun mana panennya paling tinggi\n• Pola panen berdasarkan hari\n• Ringkasan keuangan / pengeluaran terbesar\n• Laporan stok pupuk\n• Audit kualitas data / cek catatan ganda\n• Bandingkan panen dengan periode sebelumnya\n• Analisis keuangan berdasarkan periode\n• Riwayat penggunaan pupuk\n• Ringkasan pengingat dan jadwal\n• Detail kebun berdasarkan nama\n• Ringkasan jumlah seluruh data\n• Diagnosis awal tanaman (bertahap, bukan diagnosis pasti)\n\n**Privasi & keamanan:** analisis ini berjalan lokal dan hanya membaca data. Saya tidak menyimpan perubahan ke data kebun. Untuk tindakan penting, periksa kembali hasilnya di modul terkait.`;
+        return `🤖 **EINSTEIN OFFLINE AI V30.0**\nSaya bisa membantu membaca dan menganalisis data My Garden yang tersimpan di perangkat ini. Saya bukan GPT online: saya tidak punya pengetahuan umum seluas model besar, tidak mencari internet, dan tidak otomatis mengetahui kondisi lapangan.\n\n**Coba tanyakan:**\n• Ringkasan kebun / total panen / jumlah pohon\n• Analisis panen 7, 30, 90, atau 180 hari\n• Rekap panen 6 bulan\n• Kebun mana panennya paling tinggi\n• Pola panen berdasarkan hari\n• Ringkasan keuangan / pengeluaran terbesar\n• Laporan stok pupuk\n• Audit kualitas data / cek catatan ganda\n• Bandingkan panen dengan periode sebelumnya\n• Analisis keuangan berdasarkan periode\n• Riwayat penggunaan pupuk\n• Ringkasan pengingat dan jadwal\n• Detail kebun berdasarkan nama\n• Ringkasan jumlah seluruh data\n• Diagnosis awal tanaman (bertahap, bukan diagnosis pasti)\n• Ringkasan kebun (**ringkasan kebun**)\n• Kalkulator cepat (**/hitung 250 * 0.05 kg**)\n• Konversi satuan (**/konversi 2 ha ke m2**)\n• Populasi tanam (**/populasi 100x50 jarak 3x3**)\n• Laba rugi (**/laba 5000000 3000000**)\n• Kebutuhan pupuk (**/dosis 120 pohon 0.25 kg harga 15000**)\n• Umur kebun (**umur kebun**)\n• Bagikan jawaban terakhir (**/bagikan**) dan bersihkan obrolan (**/hapus chat**)\n\n**Privasi & keamanan:** analisis ini berjalan lokal dan hanya membaca data. Saya tidak menyimpan perubahan ke data kebun. Untuk tindakan penting, periksa kembali hasilnya di modul terkait.`;
     },
     guardrail(message, response) {
         const t = aiNormalizeText(message);
@@ -4123,13 +4188,77 @@ function aiResolveV20Intent(message) {
     return null;
 }
 
+/* ============================================================
+ * EINSTEIN V40: KALKULATOR CEPAT & RINGKASAN KEBUN
+ * Read-only. Kalkulator hanya menerima angka dan operator dasar.
+ * ============================================================ */
+function aiV40SafeCalc(raw) {
+    let expr = String(raw || '')
+        .toLowerCase()
+        .replace(/[×x]/g, '*')
+        .replace(/:/g, '/')
+        .replace(/\b(kg|m2|m²|rp|liter|l|pohon|batang)\b/g, ' ')
+        .replace(/(\d),(\d)/g, '$1.$2')
+        .replace(/\s+/g, '');
+    if (!expr || !/\d/.test(expr)) return null;
+    // Hanya angka, titik, dan operator aritmetika dasar yang diizinkan.
+    if (!/^[0-9.+\-*/()]+$/.test(expr)) return null;
+    if (/[+\-*/.]{2,}/.test(expr.replace(/\*\*/g, '*'))) return null;
+    try {
+        const value = Function('"use strict"; return (' + expr + ');')();
+        if (typeof value !== 'number' || !isFinite(value)) return null;
+        return { expr, value };
+    } catch (e) {
+        return null;
+    }
+}
+
+function aiV40FormatNumber(n) {
+    const rounded = Math.round(n * 10000) / 10000;
+    return rounded.toLocaleString('id-ID', { maximumFractionDigits: 4 });
+}
+
+function aiV40Summary() {
+    if (!gardens || gardens.length === 0) {
+        return 'Belum ada kebun yang tercatat. Tambahkan kebun di tab **Kebun** dulu ya.';
+    }
+    const totalPlants = gardens.reduce((sum, g) => sum + (Number(g.plantCount) || 0), 0);
+    const totalArea = gardens.reduce((sum, g) => sum + (Number(g.area) || 0), 0);
+    const withoutArea = gardens.filter(g => !(Number(g.area) > 0)).length;
+    const lines = gardens.map(g => {
+        const area = Number(g.area) > 0 ? `${aiV40FormatNumber(Number(g.area))} m²` : 'luas belum diisi';
+        const plants = Number(g.plantCount) || 0;
+        return `• **${mapEscape(g.title)}**: ${plants.toLocaleString('id-ID')} tanaman, ${area}`;
+    });
+    let out = `🌿 **Ringkasan ${gardens.length} kebun**\n`;
+    out += `Total tanaman: **${totalPlants.toLocaleString('id-ID')}**\n`;
+    out += `Total luas tercatat: **${aiV40FormatNumber(totalArea)} m²**\n\n`;
+    out += lines.join('\n');
+    if (withoutArea > 0) out += `\n\nCatatan: ${withoutArea} kebun belum punya luas lahan, jadi total luas bisa kurang lengkap.`;
+    return out;
+}
+
+function aiResolveV40Intent(message) {
+    const raw = String(message || '').trim();
+    const t = aiNormalizeText(raw);
+    if (/^\/?(ringkasan kebun|ringkas kebun|rangkum kebun)\??$/.test(t)) return aiV40Summary();
+    const calcMatch = raw.match(/^\/?(hitung|kalkulator|kalkulasi)\s+(.+)$/i);
+    if (calcMatch) {
+        const result = aiV40SafeCalc(calcMatch[2]);
+        if (!result) return 'Format hitungan belum saya pahami. Contoh: **/hitung 250 * 0.05 kg** atau **/hitung (120 + 80) / 4**.';
+        return `🧮 ${calcMatch[2].trim()} = **${aiV40FormatNumber(result.value)}**`;
+    }
+    return aiResolveV50Intent(message);
+}
+
 // Router final V20: V20 -> V10 -> V5 -> basis pengetahuan lama.
 function getAiResponse(message) {
     const expanded = aiExpandNaturalLanguage(message);
     const topic = aiDetectTopic(expanded) || aiDetectTopic(message);
     let response = null;
     try {
-        response = aiResolveV30Intent(message);
+        response = aiResolveV40Intent(message);
+        if (response === null) response = aiResolveV30Intent(message);
         if (response === null) response = aiResolveV20Intent(message);
         if (response === null) response = aiResolveV10Intent(message);
         if (response === null) response = aiResolveSmartIntent(message);
@@ -4196,11 +4325,13 @@ async function handleRegister(e) {
     }
 
     if (registeredUsers.some(u => u.username === username)) {
-        showCustomDialog('Error', `Username **${username}** sudah terdaftar.`);
+        showCustomDialog('Error', `Username <b>${mapEscape(username)}</b> sudah terdaftar.`);
         return;
     }
 
-    registeredUsers.push({ username, password });
+    const account = { username };
+    await setPassword(account, password);
+    registeredUsers.push(account);
     await saveRegisteredUsers(); // Await IDB save
     closeModal('register-modal');
 
@@ -4210,7 +4341,7 @@ async function handleRegister(e) {
     setTimeout(() => {
         showCustomDialog(
             'Pendaftaran Berhasil',
-            `Akun **${username}** berhasil didaftar. Silakan Login.`,
+            `Akun <b>${mapEscape(username)}</b> berhasil didaftar. Silakan Login.`,
             () => {
                 closeModal('custom-dialog');handleLogin(); 
     },
@@ -4234,7 +4365,26 @@ if(closeBtn) {
 }
 
 
-function handleLogin() {
+/* v2.10 — password disimpan sebagai hash PBKDF2; akun lama (teks biasa) tetap bisa masuk */
+async function derivePassword(password, salt) {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bytes = Uint8Array.from(atob(salt), c => c.charCodeAt(0));
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: bytes, iterations: 150000, hash: 'SHA-256' }, key, 256);
+    return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+async function setPassword(account, password) {
+    if (!window.crypto || !crypto.subtle) { account.password = password; delete account.salt; delete account.hash; return; }
+    const salt = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+    account.hash = await derivePassword(password, salt);
+    account.salt = salt;
+    delete account.password;
+}
+async function checkPassword(account, password) {
+    if (!account.hash) return account.password === password;
+    return !!(window.crypto && crypto.subtle) && await derivePassword(password, account.salt) === account.hash;
+}
+
+async function handleLogin() {
     if (typeof closeAvatarMenu === 'function') {
         closeAvatarMenu(); 
     }
@@ -4243,9 +4393,23 @@ function handleLogin() {
     const loginError = document.getElementById('login-error');
     loginError.style.display = 'none';
     
-    const userFound = registeredUsers.find(u => u.username === user && u.password === pass);
+    const userFound = registeredUsers.find(u => u.username === user);
+    const button = document.querySelector('#login-screen .auth-primary');
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = 'Memeriksa…';
+    let valid = false;
+    try {
+        valid = !!userFound && await checkPassword(userFound, pass);
+        if (valid && !userFound.hash) { await setPassword(userFound, pass); await saveRegisteredUsers(); }
+    } catch (err) {
+        console.error('Gagal memeriksa password:', err);
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Masuk';
+    }
 
-    if (userFound) {
+    if (valid) {
         loggedInUsername = user;
         localStorage.setItem('isLoggedIn', 'true');
         localStorage.setItem('loggedInUsername', loggedInUsername);
@@ -4354,7 +4518,7 @@ async function handleChangeProfile(e) {
     if (userIndex === -1) { showCustomDialog('Error', 'Sesi login tidak valid.'); return; }
     const currentUser = registeredUsers[userIndex];
     
-    if (currentUser.password !== currentPassword) {
+    if (!(await checkPassword(currentUser, currentPassword))) {
          errorMessageEl.textContent = 'Password Saat Ini salah.';
          errorMessageEl.style.display = 'block';
          return; 
@@ -4367,7 +4531,7 @@ async function handleChangeProfile(e) {
 
     const oldUsername = loggedInUsername;
     currentUser.username = newUsername;
-    if (newPassword) { currentUser.password = newPassword; }
+    if (newPassword || !currentUser.hash) { await setPassword(currentUser, newPassword || currentPassword); }
     
     registeredUsers[userIndex] = currentUser;
     await saveRegisteredUsers();
@@ -4429,8 +4593,9 @@ async function exportData() {
         return;
     }
 
-    showToast("Menyiapkan backup ZIP...");
+    const bar = backupProgress('Mencadangkan data');
     try {
+        await bar.set(5, 'Mengumpulkan data…');
         await new Promise(resolve => setTimeout(resolve, 150));
         const zip = new JSZip();
         const savedAvatar = await dbHelper.get(`avatar_${loggedInUsername}`);
@@ -4474,16 +4639,21 @@ async function exportData() {
 
         const unassigned = allTransactions.filter(transaction => !assigned.has(transaction));
         addJson('keuangan/transaksi-lainnya.json', unassigned);
+        await bar.set(20, 'Menyusun file…');
         addJson('manifest.json', {
             format: 'my-garden-backup',
             formatVersion: 1,
             exportDate: new Date().toISOString(),
-            appVersion: '3.0.0',
+            appVersion: '3.1.0',
             username: loggedInUsername,
             financeFiles
         });
 
-        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } },
+            (meta) => bar.paint(20 + meta.percent * 0.7, 'Mengompres data…'));
+        await bar.set(95, 'Menyimpan file…');
+        // bar ditutup dulu supaya tidak menutupi menu bagikan/simpan
+        await bar.finish('Backup siap');
         const fileName = `Backup_GreenLog_${loggedInUsername}_${timestamp}.zip`;
         const file = new File([blob], fileName, { type: 'application/zip' });
 
@@ -4500,9 +4670,11 @@ async function exportData() {
             setTimeout(() => URL.revokeObjectURL(url), 1500);
         }
         document.querySelectorAll('.app-toast').forEach(t => t.remove());
+        localStorage.setItem(`lastBackup_${loggedInUsername}`, Date.now());
     } catch (e) {
         console.error("Export Error:", e);
         document.querySelectorAll('.app-toast').forEach(t => t.remove());
+        bar.close();
         showCustomDialog('Export Gagal', 'Terjadi kesalahan sistem: ' + e.message);
     }
 }
@@ -4655,6 +4827,14 @@ function toggleFormFields(type) {
         'Kastrasi': ['sawit-activity-type']
     };
     
+    // Catatan bebas tidak wajib terikat tanaman
+    document.getElementById('plant-name').required = type !== 'Notes';
+    const plantLabel = document.querySelector('label[for="plant-name"]');
+    if (plantLabel) {
+        plantLabel.dataset.base = plantLabel.dataset.base || plantLabel.innerHTML;
+        plantLabel.innerHTML = type === 'Notes' ? 'Nama Tanaman / Kebun (opsional)' : plantLabel.dataset.base;
+    }
+
     // Reset required attributes
     document.querySelectorAll('#record-form [required]').forEach(el => {
          if (el.id !== 'plant-name' && el.id !== 'record-date') el.required = false;
@@ -4921,7 +5101,7 @@ function showPoisonDetail(id) {
             <button type="button" class="cancel-btn" onclick="closeModal('preview-modal')">Tutup</button>
         </div>
     `;
-    openModal('preview-modal');
+    document.getElementById('preview-modal').classList.remove('is-note'); openModal('preview-modal');
 }
 
 function renderPoisonList(showArchived = false) {
@@ -4960,8 +5140,9 @@ function renderPoisonList(showArchived = false) {
         card.onclick = () => showPoisonDetail(p.id); 
         
         card.innerHTML = `
-            <div style="flex:1;">
-                <h3 style="margin: 0; font-size: 18px; ${p.currentWeight <= 0 ? 'text-decoration:line-through;' : ''}">🧪 ${p.name}</h3>
+            <div class="rc-ico tint-purple">🧪</div>
+            <div style="flex:1; min-width:0;">
+                <h3 style="margin: 0; font-size: 18px; ${p.currentWeight <= 0 ? 'text-decoration:line-through;' : ''}">${p.name}</h3>
                 <p style="margin: 5px 0 0; font-size: 13px; color: var(--secondary-text-color);">Stok: <span style="font-weight:600; color:${p.currentWeight <= 0 ? 'red' : 'var(--accent-green)'}">${p.currentWeight} liter</span></p>
             </div>
             <div style="text-align: right;">
@@ -5067,7 +5248,7 @@ function showFertilizerDetail(id) {
             <button type="button" class="cancel-btn" onclick="closeModal('preview-modal')">Tutup</button>
         </div>
     `;
-    openModal('preview-modal');
+    document.getElementById('preview-modal').classList.remove('is-note'); openModal('preview-modal');
 }
 
 function renderFertilizerList(showArchived = false) {
@@ -5123,8 +5304,9 @@ function renderFertilizerList(showArchived = false) {
         }
         
         card.innerHTML = `
-            <div style="flex:1;">
-                <h3 style="margin: 0; font-size: 18px; ${f.currentWeight <= 0 ? 'text-decoration:line-through; color:gray;' : ''}">🛍️ ${f.name}</h3>
+            <div class="rc-ico tint-orange">🛍️</div>
+            <div style="flex:1; min-width:0;">
+                <h3 style="margin: 0; font-size: 18px; ${f.currentWeight <= 0 ? 'text-decoration:line-through; color:gray;' : ''}">${f.name}</h3>
                 <p style="margin: 5px 0 0; font-size: 14px; color: var(--secondary-text-color);">Beli: ${f.dateBuy || '-'}</p>
                 <p style="margin: 2px 0 0; font-size: 14px; font-weight: 600; color: ${stockColor};">Stok: ${stockText}</p>
             </div>
@@ -5155,7 +5337,7 @@ async function handleFormSubmit(e) {
     try {
         const id = document.getElementById('record-id').value || Date.now().toString();
         const type = document.getElementById('record-type').value;
-        const plantName = document.getElementById('plant-name').value;
+        const plantName = document.getElementById('plant-name').value || (type === 'Notes' ? 'Catatan Bebas' : '');
         const date = document.getElementById('record-date').value;
         const gardenIdReference = document.getElementById('garden-id-reference').value; 
         
@@ -5198,7 +5380,7 @@ async function handleFormSubmit(e) {
             newRecord = { ...newRecord, notes: document.getElementById('perawatan-notes').value, photoUrl };
 
         } else if (type === 'Notes') {
-            const notesContent = document.getElementById('rich-notes-editor').innerHTML;
+            const notesContent = sanitizeNote(document.getElementById('rich-notes-editor').innerHTML);
             const noteTitle = document.getElementById('note-custom-title').value.trim();
             
             // Validasi: Cek murni teksnya, abaikan spasi & tag HTML kosong
@@ -5294,6 +5476,7 @@ async function handleFormSubmit(e) {
                 cost: costValue, 
                 notes: document.getElementById('pupuk-notes').value, 
                 reminderDueDateISO,
+                reminderEvery: Number(document.getElementById('pupuk-reminder-every')?.value || 0),
                 inputMode: mode 
             };
 
@@ -5394,7 +5577,7 @@ async function handleFormSubmit(e) {
         // Update reminder
         reminders = reminders.filter(r => r.relatedRecordId !== newRecord.id); 
         if (type === 'Pemupukan' && newRecord.reminderDueDateISO) {
-            const newReminder = { id: Date.now().toString(), type: 'Pemupukan', title: `Pemupukan: ${plantName}`, dateDue: newRecord.reminderDueDateISO, relatedRecordId: newRecord.id, plantName: plantName, gardenIdReference: gardenIdReference };
+            const newReminder = { id: Date.now().toString(), type: 'Pemupukan', title: `Pemupukan: ${plantName}`, dateDue: newRecord.reminderDueDateISO, every: newRecord.reminderEvery || 0, relatedRecordId: newRecord.id, plantName: plantName, gardenIdReference: gardenIdReference };
             reminders.unshift(newReminder);
         }
         
@@ -5428,7 +5611,8 @@ function editRecord(id) {
         document.getElementById('perawatan-notes').value = record.notes || '';
         if (record.photoUrl) { document.getElementById('perawatan-photo-url').value = record.photoUrl; updatePerawatanPhotoPreview(record.photoUrl, null, 'perawatan'); }
     } else if (record.type === 'Notes') {
-        document.getElementById('rich-notes-editor').innerHTML = record.notes || '';
+        document.getElementById('rich-notes-editor').innerHTML = sanitizeNote(record.notes);
+        updateNoteCount();
         document.getElementById('note-custom-title').value = record.noteTitle || '';
         
         // Delay dikit supaya kursor bisa merender status tombol toolbar
@@ -5477,6 +5661,7 @@ function editRecord(id) {
         document.getElementById('pupuk-notes').value = record.notes || '';
         
         // 4. Set Reminder
+        document.getElementById('pupuk-reminder-every').value = String(record.reminderEvery || 0);
         if (record.reminderDueDateISO) {
             const dueDate = new Date(record.reminderDueDateISO);
             const yyyy = dueDate.getFullYear();
@@ -5607,7 +5792,9 @@ function previewRecord(id) {
     
     document.getElementById('garden-detail-content').style.display = 'none';
     document.getElementById('preview-content').style.display = 'block'; 
-    document.getElementById('preview-title').textContent = `Detail Catatan ${getRecordIcon(record.type)} ${record.type}`;
+    const isNote = record.type === 'Notes';
+    document.getElementById('preview-modal').classList.toggle('is-note', isNote);
+    document.getElementById('preview-title').textContent = isNote ? 'Catatan' : `Detail Catatan ${getRecordIcon(record.type)} ${record.type}`;
     const previewContent = document.getElementById('preview-content');
     
     let htmlContent = `<div class="detail-group">`;
@@ -5624,9 +5811,10 @@ function previewRecord(id) {
     } else if (record.type === 'Notes') {
         htmlContent += `
         <div class="detail-row" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; border-bottom: none;">
-            <h3 style="margin: 0 0 10px 0; font-size: 26px; font-weight: 800; color: var(--text-color); line-height: 1.2;">${record.noteTitle || 'Catatan Tanpa Judul'}</h3>
+            <h3 style="margin: 0 0 10px 0; font-size: 26px; font-weight: 800; color: var(--text-color); line-height: 1.2;">${mapEscape(record.noteTitle || 'Catatan Tanpa Judul')}</h3>
+            <div class="note-chips"></div>
             <div class="detail-value" style="font-size: 16px; color: var(--text-color); line-height: 1.6; word-break: break-word; background: var(--secondary-bg); padding: 20px; border-radius: 16px; min-height: 100px; border: 1px solid rgba(125,125,125,0.1);">
-                ${record.notes || '-'}
+                ${sanitizeNote(record.notes) || '-'}
             </div>
         </div>`;
     }
@@ -5688,7 +5876,7 @@ function previewRecord(id) {
          </button>`;
     }
     
-    const pinText = record.isPinned ? 'Lepas Pin' : '📌 Pin Catatan';
+    const pinText = record.isPinned ? 'Lepas Pin' : '📌 Pin';
     const pinBtnClass = 'secondary-action';
 
     const actionButtonsHTML = `
@@ -5701,7 +5889,16 @@ function previewRecord(id) {
             <button type="button" class="cancel-btn" onclick="closeModal('preview-modal')">Tutup</button>
         </div>
     `;
-    previewContent.innerHTML += actionButtonsHTML;
+    const noteActionsHTML = `
+        <button type="button" class="note-close" aria-label="Tutup" onclick="closeModal('preview-modal')"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <div class="note-actions">
+            <button type="button" class="${record.isPinned ? 'is-on' : ''}" onclick="togglePin('${record.id}')"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/></svg><span>${record.isPinned ? 'Lepas' : 'Pin'}</span></button>
+            <button type="button" class="note-edit" onclick="editRecord('${record.id}'); closeModal('preview-modal');"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg><span>Edit</span></button>
+            <button type="button" onclick="shareNote('${record.id}')"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 12v7h14v-7"/></svg><span>Bagikan</span></button>
+            <button type="button" class="note-delete" onclick="deleteRecord('${record.id}'); closeModal('preview-modal');"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></svg><span>Hapus</span></button>
+        </div>`;
+    previewContent.innerHTML += isNote ? noteActionsHTML : actionButtonsHTML;
+    if (isNote) decorateNotePreview(previewContent, record);
     
     openModal('preview-modal');
 }
@@ -5754,6 +5951,7 @@ function previewPerawatanPhoto(target) {
 // --- NAVIGATION & RENDERERS ---
 function toggleSettings() {
     document.getElementById('display-username').textContent = loggedInUsername.charAt(0).toUpperCase() + loggedInUsername.slice(1);
+    if (typeof syncSettingsHero === 'function') syncSettingsHero();
     if (isSettingsOpen) {
         isSettingsOpen = false;
         renderContent('Dashboard');
@@ -5875,6 +6073,244 @@ tabButtons.forEach(button => {
     });
 });
 
+/* ============================================================
+ * FITUR: NAVBAR iOS 27 (lensa kaca yang meluncur ke tab aktif)
+ * Hanya visual: tidak mengubah logika renderContent / tab.
+ * ============================================================ */
+(function initNavIndicator() {
+    const nav = document.getElementById('tab-nav');
+    if (!nav) return;
+
+    const indicator = document.createElement('div');
+    indicator.className = 'tab-indicator';
+    indicator.setAttribute('aria-hidden', 'true');
+    nav.insertBefore(indicator, nav.firstChild);
+
+    let firstPlacement = true;
+    let navBusy = false;          // true saat lensa sedang digeser / mendarat
+    let lastActive = null;
+
+    function placeIndicator(scrollSmooth) {
+        const active = nav.querySelector('.tab-button.active');
+        lastActive = active;
+        if (!active || active.offsetWidth === 0) {
+            indicator.classList.remove('visible');
+            return;
+        }
+        indicator.style.width = active.offsetWidth + 'px';
+        indicator.style.transform = 'translate3d(' + active.offsetLeft + 'px,0,0)';
+        indicator.classList.add('visible');
+
+        // Pastikan tab aktif terlihat di tengah saat navbar bisa di-scroll
+        const target = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        nav.scrollTo({ left: Math.max(0, target), behavior: (scrollSmooth && !reduce) ? 'smooth' : 'auto' });
+
+        if (firstPlacement) {
+            firstPlacement = false;
+            // Aktifkan animasi hanya setelah posisi awal terpasang
+            requestAnimationFrame(() => requestAnimationFrame(() => indicator.classList.add('ready')));
+        }
+    }
+
+    // Ikuti perubahan tab aktif (apa pun yang mengubah class .active)
+    const observer = new MutationObserver(() => {
+        if (navBusy) return;            // jangan rebut kendali dari proses geser
+        const a = nav.querySelector('.tab-button.active');
+        if (a === lastActive && indicator.classList.contains('visible') === !!a) return;   // class lain (mis. 'peek') diabaikan
+        placeIndicator(true);
+    });
+    nav.querySelectorAll('.tab-button').forEach(btn => {
+        observer.observe(btn, { attributes: true, attributeFilter: ['class'] });
+    });
+
+    // Hitung ulang saat ukuran berubah / navbar muncul kembali (mis. setelah Peta ditutup)
+    if (window.ResizeObserver) {
+        new ResizeObserver(() => { if (!navBusy) placeIndicator(false); }).observe(nav);
+    }
+    window.addEventListener('resize', () => { if (!navBusy) placeIndicator(false); });
+    window.addEventListener('load', () => { if (!navBusy) placeIndicator(false); });
+    placeIndicator(false);
+
+    /* ---- Geser navbar: tahan lalu geser jari (seperti tab bar WhatsApp iOS) ----
+       - Ketuk biasa       : pindah tab seperti biasa
+       - Usap cepat        : scroll navbar seperti biasa
+       - Tahan lalu geser  : lensa mengikuti jari dengan redaman halus, lepas untuk memilih
+       Dibuat ringan: geometri di-cache sekali, satu loop rAF, hanya properti transform
+       yang ditulis per frame, dan render halaman ditunda sampai lensa mendarat. */
+    const HOLD_MS = 240;
+    const MOVE_TOLERANCE = 10;
+    const tabs = Array.from(nav.querySelectorAll('.tab-button'));
+    let holdTimer = null;
+    let settleTimer = null;
+    let pending = null;
+    let dragging = false;
+    let hovered = null;
+    let raf = 0;
+    let lastT = 0;
+    let fingerX = 0;
+    let geo = null;
+    let lens = null;
+    let suppressClickUntil = 0;
+
+    function buzz(ms) {
+        if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} }
+    }
+    function clearPeek() {
+        tabs.forEach(b => b.classList.remove('peek'));
+    }
+    function measure() {
+        const r = nav.getBoundingClientRect();
+        geo = {
+            left: r.left,
+            right: r.right,
+            scale: nav.offsetWidth ? r.width / nav.offsetWidth : 1,
+            items: tabs.map(t => ({ el: t, l: t.offsetLeft, w: t.offsetWidth }))
+        };
+    }
+    function currentLensX() {
+        try {
+            const m = new DOMMatrix(getComputedStyle(indicator).transform);
+            if (isFinite(m.m41)) return m.m41;
+        } catch (e) {}
+        const a = nav.querySelector('.tab-button.active');
+        return a ? a.offsetLeft : 0;
+    }
+    function frame(t) {
+        if (!dragging) return;
+        const dt = Math.min(48, Math.max(1, t - lastT));
+        lastT = t;
+
+        // Gulir otomatis saat jari di tepi navbar
+        const zone = 48;
+        let dx = 0;
+        if (fingerX < geo.left + zone) dx = -Math.min(14, (geo.left + zone - fingerX) / 4);
+        else if (fingerX > geo.right - zone) dx = Math.min(14, (fingerX - (geo.right - zone)) / 4);
+        if (dx) nav.scrollLeft += dx;
+
+        const x = (fingerX - geo.left) / geo.scale + nav.scrollLeft;
+        let best = geo.items[0];
+        let bestD = Infinity;
+        for (const it of geo.items) {
+            const d = Math.abs(x - (it.l + it.w / 2));
+            if (d < bestD) { bestD = d; best = it; }
+        }
+
+        const first = geo.items[0];
+        const last = geo.items[geo.items.length - 1];
+        const minX = first.l;
+        const maxX = last.l + last.w - lens.w;
+        const targetX = Math.min(maxX, Math.max(minX, x - lens.w / 2));
+        const k = 1 - Math.exp(-dt / 58);       // redaman bergantung waktu, mulus di 60/120 Hz
+        lens.x += (targetX - lens.x) * k;
+        indicator.style.transform = 'translate3d(' + lens.x.toFixed(2) + 'px,0,0) scale(1.1)';
+
+        if (best.el !== hovered) {
+            hovered = best.el;
+            tabs.forEach(b => b.classList.toggle('peek', b === hovered));
+            buzz(5);
+        }
+        raf = requestAnimationFrame(frame);
+    }
+    function startDrag() {
+        holdTimer = null;
+        if (!pending || dragging) return;
+        clearTimeout(settleTimer);
+        measure();
+        dragging = true;
+        navBusy = true;
+        lens = { x: currentLensX(), w: pending.tab.offsetWidth };
+        nav.classList.add('dragging');
+        nav.classList.remove('settling');
+        indicator.classList.add('following', 'visible');
+        indicator.style.width = lens.w + 'px';
+        indicator.style.transform = 'translate3d(' + lens.x + 'px,0,0) scale(1.1)';
+        nav.style.scrollSnapType = 'none';
+        try { nav.setPointerCapture(pending.id); } catch (e) {}
+        buzz(12);
+        fingerX = pending.x;
+        lastT = performance.now();
+        raf = requestAnimationFrame(frame);
+    }
+    function endDrag(commit) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+        if (!dragging) { pending = null; return; }
+        dragging = false;
+        cancelAnimationFrame(raf);
+        nav.style.scrollSnapType = '';
+        if (pending) { try { nav.releasePointerCapture(pending.id); } catch (e) {} }
+        pending = null;
+        suppressClickUntil = Date.now() + 350;
+
+        const active = nav.querySelector('.tab-button.active');
+        const target = (commit && hovered) ? hovered : null;
+        const dest = target || active;
+        hovered = null;
+
+        // Lensa mendarat dengan animasi CSS (transisi aktif lagi saat 'following' dilepas)
+        indicator.classList.remove('following');
+        nav.classList.remove('dragging');
+        if (dest) {
+            indicator.style.width = dest.offsetWidth + 'px';
+            indicator.style.transform = 'translate3d(' + dest.offsetLeft + 'px,0,0)';
+            indicator.classList.add('visible');
+        }
+
+        if (target && target !== active) {
+            // Beri waktu lensa mulai mendarat sebelum render halaman yang berat
+            nav.classList.add('settling');
+            clearTimeout(settleTimer);
+            settleTimer = setTimeout(() => {
+                navBusy = false;
+                renderContent(target.getAttribute('data-type'));   // sama dengan klik biasa
+                nav.classList.remove('settling');
+                clearPeek();
+                placeIndicator(false);
+            }, 170);
+        } else {
+            navBusy = false;
+            clearPeek();
+            if (!active) indicator.classList.remove('visible');
+        }
+    }
+
+    nav.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const tab = e.target.closest('.tab-button');
+        if (!tab) return;
+        pending = { id: e.pointerId, x: e.clientX, y: e.clientY, tab: tab };
+        fingerX = e.clientX;
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(startDrag, HOLD_MS);
+    });
+    nav.addEventListener('pointermove', e => {
+        if (!pending || e.pointerId !== pending.id) return;
+        fingerX = e.clientX;
+        if (dragging) return;
+        if (Math.abs(e.clientX - pending.x) > MOVE_TOLERANCE || Math.abs(e.clientY - pending.y) > MOVE_TOLERANCE) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+            pending = null;       // gerakan cepat = scroll biasa
+        }
+    });
+    nav.addEventListener('pointerup', e => {
+        if (pending && e.pointerId !== pending.id) return;
+        if (dragging) endDrag(true);
+        else { clearTimeout(holdTimer); holdTimer = null; pending = null; }
+    });
+    nav.addEventListener('pointercancel', () => endDrag(false));
+    nav.addEventListener('lostpointercapture', () => { if (dragging) endDrag(false); });
+    // Cegah halaman ikut ter-scroll saat lensa sedang digeser
+    nav.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
+    // Jangan jalankan klik setelah geser selesai (pemilihan sudah ditangani di atas)
+    nav.addEventListener('click', e => {
+        if (Date.now() < suppressClickUntil) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+    nav.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('blur', () => endDrag(false));
+})();
+
 function calculateTotalFertilizerKg() {
     const totalGram = records
         .filter(r => r.type === 'Pemupukan' && r.totalUsed)
@@ -5912,6 +6348,16 @@ function renderDashboard() {
             </div>
         </div>
 
+        <!-- AKSI CEPAT -->
+        <div id="quick-actions-container" class="item-animate">
+            <div class="qa-grid">
+                <button type="button" class="qa-item" onclick="showAddRecordOptions()"><span class="qa-ico bg-blue">📝</span><span class="qa-label">Catatan</span></button>
+                <button type="button" class="qa-item" onclick="openGardenModal()"><span class="qa-ico bg-green">🌳</span><span class="qa-label">Kebun</span></button>
+                <button type="button" class="qa-item" onclick="openGalleryModal()"><span class="qa-ico bg-orange">📸</span><span class="qa-label">Foto</span></button>
+                <button type="button" class="qa-item" onclick="openAiAssistantModal()"><span class="qa-ico bg-purple">✨</span><span class="qa-label">Asisten AI</span></button>
+            </div>
+        </div>
+
         <div id="dashboard-search-results" class="list-container" style="display:none;"></div>
         
         <!-- GRID STATISTIK IOS 27 -->
@@ -5925,21 +6371,28 @@ function renderDashboard() {
     const searchValue = searchInput.value.trim().toLowerCase();
 
     if (searchValue.length > 0) {
+        const qaBox = document.getElementById('quick-actions-container'); if (qaBox) qaBox.style.display = 'none';
         document.getElementById('stat-cards-container').style.display = 'none';
         document.getElementById('reminders-list-container').style.display = 'none';
         document.getElementById('recent-activity-list').style.display = 'none';
+        // Saat mencari, widget cuaca dan waktu disembunyikan agar hasil pencarian langsung terlihat.
+        // (important: menang atas aturan display di CSS; saat kolom dikosongkan dashboard dirender ulang)
+        ['#weather-widget', '.ios-datetime-widget'].forEach(sel => {
+            const el = dashboardContent.querySelector(sel);
+            if (el) el.style.setProperty('display', 'none', 'important');
+        });
         
         const searchResults = document.getElementById('dashboard-search-results');
         searchResults.style.display = 'block';
-        searchResults.innerHTML = `<h3 class="ios-section-title">Hasil Pencarian untuk "${searchValue}"</h3>`;
+        searchResults.innerHTML = `<h3 class="ios-section-title">Hasil Pencarian untuk "${mapEscape(searchValue)}"</h3>`;
         
         let combinedResults = [];
         
         const filteredRecords = records.filter(r => 
-            r.plantName.toLowerCase().includes(searchValue) || 
-            r.type.toLowerCase().includes(searchValue) ||
+            (r.plantName || '').toLowerCase().includes(searchValue) || 
+            (r.type || '').toLowerCase().includes(searchValue) ||
             (r.pupukType && r.pupukType.toLowerCase().includes(searchValue)) ||
-            (r.notes && r.notes.toLowerCase().includes(searchValue))
+            noteSearchText(r).includes(searchValue)
         ).map(r => {
             let detail = r.type;
             if (r.type === 'Pemupukan') detail += `: ${r.pupukType}`;
@@ -6028,7 +6481,7 @@ function renderDashboard() {
                         </div>
                         <span class="ios-stat-label">Total Panen</span>
                     </div>
-                    <div id="harvest-active-label" style="font-size: 11px; background: #007AFF; color:white; padding: 4px 10px; border-radius: 12px; font-weight:600;">Semua Waktu</div>
+                    <div id="harvest-active-label" style="font-size: 11px; background: var(--primary-color); color:white; padding: 4px 10px; border-radius: 12px; font-weight:600;">Semua Waktu</div>
                 </div>
                 <div id="harvest-total-value" class="ios-stat-value" style="font-size: 32px; margin: 4px 0;">0 <span style="font-size:14px; opacity:0.6; font-weight:400;">kg</span></div>
                 
@@ -6058,7 +6511,7 @@ function renderDashboard() {
                             <input type="date" id="harvest-end-date" style="width:100%; border:none; background:rgba(125,125,125,0.1); color:inherit; padding:8px; border-radius:8px; font-size:13px; font-family:inherit;">
                         </div>
                     </div>
-                    <button onclick="applyHarvestFilter('custom', event)" style="width:100%; background:#007AFF; color:white; border:none; padding:10px; border-radius:10px; font-size:12px; font-weight:bold; letter-spacing:0.5px;">TERAPKAN FILTER</button>
+                    <button onclick="applyHarvestFilter('custom', event)" style="width:100%; background:var(--primary-color); color:white; border:none; padding:10px; border-radius:10px; font-size:12px; font-weight:bold; letter-spacing:0.5px;">TERAPKAN FILTER</button>
                 </div>
             </div>
 
@@ -6470,7 +6923,7 @@ function applyHarvestFilter(filter, event, btn) {
 
 function renderRemindersSection() {
     const remindersList = document.getElementById('reminders-list-container');
-    remindersList.innerHTML = '<h3>🔔 Pengingat Aktif</h3>';
+    remindersList.innerHTML = '<h3>🔔 Pengingat Aktif</h3>' + notificationCard();
     const activeReminders = reminders.sort((a, b) => new Date(a.dateDue) - new Date(b.dateDue)).slice(0, 5); 
     if (activeReminders.length === 0) {
         remindersList.innerHTML += '<p style="text-align:center; color: var(--secondary-text-color); font-size:13px;">Tidak ada pengingat.</p>';
@@ -6479,9 +6932,11 @@ function renderRemindersSection() {
             const status = getReminderStatus(r.dateDue);
             remindersList.innerHTML += `
                 <div class="record-card" onclick="viewRecordAndOpenReminderForm('${r.relatedRecordId}', '${r.id}')" style="border-left: 4px solid ${status.color};">
-                    <div style="flex:1;">
-                        <h3 style="margin: 0; font-size: 15px;">${getRecordIcon(r.type)} ${r.title}</h3>
+                    <div class="rc-ico" style="background:${status.color}26;">${getRecordIcon(r.type)}</div>
+                    <div style="flex:1; min-width:0;">
+                        <h3 style="margin: 0; font-size: 15px;">${r.title}</h3>
                         <p style="margin: 3px 0 0; font-size: 12px; color: ${status.color}; font-weight: 700;">${status.text} • ${formatDateTime(r.dateDue)}</p>
+                    <button type="button" class="cal-btn" onclick="event.stopPropagation(); addToCalendar(reminders.find(x => x.id === '${r.id}'))">📅 Tambah ke Kalender</button>
                     </div>
                 </div>`;
         });
@@ -6516,8 +6971,9 @@ function renderRecentActivitySection() {
             
             recentList.innerHTML += `
                 <div class="record-card" onclick="previewRecord('${r.id}')">
-                    <div style="flex:1;">
-                        <h3 style="margin: 0; font-size: 15px;">${getRecordIcon(r.type)} ${r.plantName}${gardenTitle}</h3>
+                    <div class="rc-ico ${recordTint(r.type)}">${getRecordIcon(r.type)}</div>
+                    <div style="flex:1; min-width:0;">
+                        <h3 style="margin: 0; font-size: 15px;">${r.plantName}${gardenTitle}</h3>
                         <p style="margin: 3px 0 0; font-size: 12px; color: var(--secondary-text-color);">${r.date}</p>
                     </div>
                 </div>`;
@@ -6544,8 +7000,9 @@ function renderGardenList() {
         const highlightedVarieties = highlightText(garden.varieties || 'Beragam', searchValue);
 
         card.innerHTML = `
-            <div>
-                <h3 style="margin: 0; font-size: 18px;">🌳 ${highlightedTitle}</h3>
+            <div class="rc-ico tint-green">🌳</div>
+            <div style="flex:1; min-width:0;">
+                <h3 style="margin: 0; font-size: 18px;">${highlightedTitle}</h3>
                 <p style="margin: 5px 0 0; font-size: 14px; color: var(--secondary-text-color);">${gardenAge} | ${garden.plantCount} Tanaman</p>
                 <p style="margin: 2px 0 0; font-size: 12px; color: var(--secondary-text-color);">${dateTanamDisplay} | ${highlightedVarieties}</p>
             </div>
@@ -6650,7 +7107,7 @@ function renderRecordList() {
     });
 
     if (gId) filtered = filtered.filter(r => r.gardenIdReference === gId);
-    if (searchValue) filtered = filtered.filter(r => r.plantName.toLowerCase().includes(searchValue) || (r.notes && r.notes.toLowerCase().includes(searchValue)));
+    if (searchValue) filtered = filtered.filter(r => r.plantName.toLowerCase().includes(searchValue) || noteSearchText(r).includes(searchValue));
     if (fType !== 'Semua') filtered = filtered.filter(r => r.type === fType || r.sawitActivity === fType);
 
     const now = new Date();
@@ -6679,9 +7136,10 @@ function renderRecordList() {
         
         return `
             <div class="record-card ${r.isPinned ? 'pinned' : ''}" onclick="previewRecord('${r.id}')">
-                <div style="flex:1;">
+                <div class="rc-ico ${recordTint(r.type)}">${getRecordIcon(r.type)}</div>
+                <div style="flex:1; min-width:0;">
                     <div style="display:flex; justify-content:space-between;">
-                        <h3 style="margin:0; font-size:16px; color:var(--text-color);">${getRecordIcon(r.type)} ${displayTitle}</h3>
+                        <h3 style="margin:0; font-size:16px; color:var(--text-color);">${r.isPinned ? '<span class="pin-badge" role="img" aria-label="Disematkan"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5a3 3 0 0 1-2 2.83V13h5v7l1 2 1-2v-7h5v-1.17A3 3 0 0 1 16 9z"/></svg></span>' : ''}${mapEscape(displayTitle)}</h3>
                         <span style="font-size:12px; color:var(--secondary-text-color);">${r.date}</span>
                     </div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:5px;">
@@ -6805,8 +7263,22 @@ function renderGallery() {
     grid.innerHTML = '';
     const searchValue = searchInput.value.trim().toLowerCase();
     const filteredPhotos = galleryPhotos.filter(p => p.plantName.toLowerCase().includes(searchValue));
-    if (filteredPhotos.length === 0) { grid.innerHTML = '<p style="text-align: center; margin: 20px 0; grid-column: 1/4; color: var(--secondary-text-color);">Tidak ada foto di galeri.</p>'; return; }
-    filteredPhotos.forEach(p => {
+    if (filteredPhotos.length === 0) { grid.innerHTML = `<div class="gallery-empty"><b>🌱</b><p>Belum ada foto yang bisa ditampilkan</p><button type="button" onclick="openGalleryModal()">Tambah foto</button></div>`; return; }
+    let lastMonth = null;
+    [...filteredPhotos].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).forEach(p => {
+        const month = String(p.date || '').slice(0, 7);
+        if (month !== lastMonth) {
+            lastMonth = month;
+            const count = filteredPhotos.filter(x => String(x.date || '').slice(0, 7) === month).length;
+            const date = new Date(month + '-01T00:00');
+            const head = document.createElement('h3');
+            head.className = 'gallery-month';
+            head.textContent = isNaN(date) ? 'Tanpa tanggal' : date.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+            const total = document.createElement('span');
+            total.textContent = `${count} foto`;
+            head.appendChild(total);
+            grid.appendChild(head);
+        }
         const item = document.createElement('div');
         item.className = 'gallery-item';
         const highlightedPlantName = highlightText(p.plantName, searchValue);
@@ -6833,7 +7305,7 @@ function previewPhoto(url, title) {
             <button type="button" class="cancel-btn" onclick="closeModal('preview-modal')">Tutup</button>
         </div>
     `;
-    openModal('preview-modal');
+    document.getElementById('preview-modal').classList.remove('is-note'); openModal('preview-modal');
 }
 
 // Helper khusus untuk tombol share di atas
@@ -6859,7 +7331,7 @@ function showGardenDetail(id) {
      const plantCount = `${garden.plantCount} Pohon`;
      const area = `${garden.area} m²`;
      detailContainer.innerHTML = `<h3>${garden.title}</h3><div class="detail-group"><div class="detail-row"><span class="detail-label">Umur Tanaman</span><span class="detail-value" style="color: var(--accent-green); font-weight: 600;">${age}</span></div><div class="detail-row"><span class="detail-label">Tanggal Tanam</span><span class="detail-value">${dateTanam}</span></div><div class="detail-row"><span class="detail-label">Varietas</span><span class="detail-value">${varieties}</span></div></div><div class="detail-group"><div class="detail-row"><span class="detail-label">Jumlah Tanaman</span><span class="detail-value">${plantCount}</span></div><div class="detail-row"><span class="detail-label">Luas Lahan</span><span class="detail-value">${area}</span></div></div><div class="form-actions"><button class="primary-action" onclick="viewGardenRecords('${garden.id}', '${garden.title}'); closeModal('preview-modal');">Lihat Catatan</button><button class="secondary-action" onclick="openGardenModal('${garden.id}'); closeModal('preview-modal');">Edit Data Kebun</button><button type="button" class="cancel-btn" onclick="closeModal('preview-modal')">Tutup</button></div>`;
-     openModal('preview-modal');
+     document.getElementById('preview-modal').classList.remove('is-note'); openModal('preview-modal');
 }
 
 function viewGardenRecords(gardenId, gardenTitle) { localStorage.setItem('gardenFilterId', gardenId); localStorage.setItem('gardenFilterTitle', gardenTitle); setListFilter('Semua'); setListFilterDate('Semua'); renderContent('Daftar Catatan'); }
@@ -6868,8 +7340,8 @@ function viewRecordAndOpenReminderForm(originalRecordId, reminderId) {
     const originalRecord = records.find(r => r.id === originalRecordId);
     const reminder = reminders.find(r => r.id === reminderId);
     if (!originalRecord || !reminder) { showCustomDialog('Error', 'Data catatan atau pengingat tidak ditemukan.'); if(reminder) { reminders = reminders.filter(r => r.id !== reminderId); saveReminders(); } renderContent('Dashboard'); return; }
-    reminders = reminders.filter(r => r.id !== reminderId); saveReminders();
     openFormModal('Pemupukan', originalRecord.plantName, originalRecord.gardenIdReference);
+    pendingReminderId = reminderId;
     document.getElementById('record-id').value = ''; 
     document.getElementById('record-date').valueAsDate = new Date(); 
     // PREFILL PUPUK DARI CATATAN SEBELUMNYA
@@ -6879,8 +7351,15 @@ function viewRecordAndOpenReminderForm(originalRecordId, reminderId) {
     document.getElementById('pupuk-reminder-date').value = ''; 
     document.getElementById('pupuk-reminder-time').value = ''; 
     calculatePupukTotal();
+    if (reminder.every) {
+        const next = new Date();
+        next.setDate(next.getDate() + reminder.every);
+        document.getElementById('pupuk-reminder-date').value = next.toLocaleDateString('en-CA');
+        document.getElementById('pupuk-reminder-time').value = new Date(reminder.dateDue).toTimeString().slice(0, 5);
+        document.getElementById('pupuk-reminder-every').value = String(reminder.every);
+    }
     closeModal('preview-modal');
-    showCustomDialog('Pengingat Selesai', `Pengingat **${originalRecord.plantName}** telah diselesaikan. Silakan buat catatan baru.`);
+    showCustomDialog('Catat Pemupukan', `Isi lalu simpan catatan ${originalRecord.plantName} untuk menyelesaikan pengingat ini.`);
     setTimeout(() => { document.getElementById('record-modal').querySelector('#record-modal-title').scrollIntoView({ behavior: 'smooth' }); }, 300);
 }
 
@@ -6990,25 +7469,34 @@ if (searchInputEl) {
  * ============================================================ */
 
 // Render map list
+function mapEscape(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function renderMapList() {
-    document.getElementById('map-list-container').innerHTML = '';
+    const box = document.getElementById('map-list-container');
+    box.innerHTML = '';
     if (maps.length === 0) {
-        document.getElementById('map-list-container').innerHTML = '<p style="text-align:center; color:var(--secondary-text-color); padding:12px;">Belum ada peta. Buat peta baru.</p>';
+        box.innerHTML = '<p style="text-align:center; color:var(--secondary-text-color); padding:12px;">Belum ada peta. Buat peta baru.</p>';
         return;
     }
     maps.forEach(m => {
+        const treeCount = (m.trees || []).length;
+        const textCount = (m.texts || []).length;
         const div = document.createElement('div');
-        div.className = 'record-card';
-        div.style.display = 'flex';
-        div.style.justifyContent = 'space-between';
-        div.style.alignItems = 'center';
-        div.innerHTML = `<div><h3 style="margin:0;">🗺️ ${m.title}</h3><p style="margin:4px 0 0; color:var(--secondary-text-color); font-size:13px;">Kebun: ${m.gardenTitle}</p></div>
-                         <div style="display:flex; gap:8px;">
-                            <button class="primary-action" onclick="openMap('${m.id}')">Buka</button>
-                            <button class="secondary-action" onclick="editMap('${m.id}')">Edit</button>
-                            <button class="danger-btn" onclick="deleteMap('${m.id}')">Hapus</button>
+        div.className = 'record-card map-card';
+        div.innerHTML = `<div class="map-card-info"><h3 style="margin:0;">🗺️ ${mapEscape(m.title)}</h3>
+                            <p style="margin:4px 0 0; color:var(--secondary-text-color); font-size:13px;">Kebun: ${mapEscape(m.gardenTitle)}</p>
+                            <p style="margin:2px 0 0; color:var(--secondary-text-color); font-size:12px;">🌳 ${treeCount} pohon · ✎ ${textCount} teks</p></div>
+                         <div class="map-card-actions">
+                            <button class="primary-action" onclick="openMap('${mapEscape(m.id)}')">Buka</button>
+                            <button class="secondary-action" onclick="editMap('${mapEscape(m.id)}')">Edit</button>
+                            <button class="secondary-action" onclick="duplicateMap('${mapEscape(m.id)}')">Salin</button>
+                            <button class="danger-btn" onclick="deleteMap('${mapEscape(m.id)}')">Hapus</button>
                          </div>`;
-        document.getElementById('map-list-container').appendChild(div);
+        box.appendChild(div);
     });
 }
 
@@ -7025,11 +7513,11 @@ async function openMapForm(mapId) {
         showCustomDialog('Tidak Ada Kebun', 'Belum ada kebun. Tambah kebun dulu di menu Kebun.', null, 'OK');
         return;
     }
-    const options = gardens.map(g=>`<option value="${g.id}">${g.title}</option>`).join('');
+    const options = gardens.map(g=>`<option value="${mapEscape(g.id)}"${editing && mapObj && mapObj.gardenId === g.id ? ' selected' : ''}>${mapEscape(g.title)}</option>`).join('');
     const fields = `
-        <div class="form-group"><label>Judul Peta</label><input id="sheet-map-title" placeholder="Contoh: Peta Kebun Belakang" value="${editing ? (mapObj.title||'') : ''}"></div>
+        <div class="form-group"><label>Judul Peta</label><input id="sheet-map-title" placeholder="Contoh: Peta Kebun Belakang" value="${editing ? mapEscape(mapObj.title||'') : ''}"></div>
         <div class="form-group"><label>Pilih Kebun</label><select id="sheet-map-garden">${options}</select></div>
-        <div class="form-group"><label>Catatan (opsional)</label><textarea id="sheet-map-desc" rows="3">${editing ? (mapObj.desc||'') : ''}</textarea></div>
+        <div class="form-group"><label>Catatan (opsional)</label><textarea id="sheet-map-desc" rows="3">${editing ? mapEscape(mapObj.desc||'') : ''}</textarea></div>
     `;
     const res = await showInputSheet(editing ? 'Ubah Peta' : 'Tambah Peta', fields);
     if (!res) return; // cancelled
@@ -7441,7 +7929,7 @@ function openTreeDetail(treeId) {
 
         <div style="margin-top:15px; border-top:1px solid var(--border-color); padding-top:15px;">
             <input type="file" id="tree-photo-file" accept="image/*" style="display:none;" onchange="saveTreePhotoPrompt('${t.id}')">
-            <button class="save-btn" onclick="document.getElementById('tree-photo-file').click()" style="width:100%; margin-bottom:10px; background:#007AFF;">
+            <button class="save-btn" onclick="document.getElementById('tree-photo-file').click()" style="width:100%; margin-bottom:10px; background:var(--primary-color);">
                 📸 Tambah Foto Baru
             </button>
             <div style="text-align:center; font-size:11px; color:var(--secondary-text-color); opacity:0.7; line-height:1.4;">
@@ -7741,7 +8229,7 @@ function closeAvatarMenu() {
     
     // 1. Sembunyikan Menu (Geser ke bawah)
     if (menu) { 
-        menu.style.bottom = "-430px"; 
+        menu.style.bottom = "-110vh"; 
     }
     
     // 2. Sembunyikan Backdrop Gelap
@@ -8094,8 +8582,1227 @@ function deleteTree(treeId){
  * SOURCE: 23-bootstrap.js
  * ============================================================ */
 
+/* ========================== FITUR: TEMA iOS 27 (HERO PENGATURAN, WARNA AKSEN, AKSI CEPAT) ========================== */
+
+// Warna tint ikon kartu catatan berdasarkan jenis catatan
+function recordTint(type) {
+    const map = {
+        'Perawatan': 'tint-green', 'Pemupukan': 'tint-orange', 'Panen': 'tint-yellow',
+        'Penyemprotan': 'tint-purple', 'Notes': 'tint-blue', 'Pruning': 'tint-teal', 'Kastrasi': 'tint-red'
+    };
+    return map[type] || 'tint-blue';
+}
+
+// Kartu profil di halaman Pengaturan (foto, nama, ringkasan)
+function syncSettingsHero() {
+    const hero = document.getElementById('set-hero-avatar');
+    if (!hero) return;
+    const src = document.getElementById('profileAvatar');
+    if (src) {
+        hero.style.backgroundImage = src.style.backgroundImage;
+        hero.style.backgroundSize = 'cover';
+        hero.style.backgroundPosition = 'center';
+        hero.textContent = src.textContent || '';
+    }
+    const sub = document.getElementById('set-hero-sub');
+    if (sub) {
+        const g = (typeof gardens !== 'undefined' && gardens) ? gardens.length : 0;
+        const r = (typeof records !== 'undefined' && records) ? records.length : 0;
+        sub.textContent = g + ' kebun · ' + r + ' catatan';
+    }
+}
+(function hookHeroAvatar() {
+    const original = window.updateHeaderAvatar;
+    if (typeof original !== 'function') return;
+    window.updateHeaderAvatar = async function () {
+        const result = await original.apply(this, arguments);
+        syncSettingsHero();
+        return result;
+    };
+})();
+
+// Warna aksen: pilihan pengguna disimpan di perangkat
+const ACCENT_COLORS = [
+    { id: 'blue',   name: 'Biru',   light: '#007AFF', dark: '#0A84FF' },
+    { id: 'green',  name: 'Hijau',  light: '#34C759', dark: '#30D158' },
+    { id: 'purple', name: 'Ungu',   light: '#AF52DE', dark: '#BF5AF2' },
+    { id: 'orange', name: 'Oranye', light: '#FF9500', dark: '#FF9F0A' },
+    { id: 'pink',   name: 'Merah Muda', light: '#FF2D55', dark: '#FF375F' },
+    { id: 'teal',   name: 'Toska',  light: '#30B0C7', dark: '#40C8E0' },
+    { id: 'burgundy', name: 'Burgundy', light: '#800020', dark: '#D4496A' }
+];
+function getAccentId() {
+    try { return localStorage.getItem('accentColor') || 'blue'; } catch (e) { return 'blue'; }
+}
+function applyAccent() {
+    const choice = ACCENT_COLORS.find(a => a.id === getAccentId()) || ACCENT_COLORS[0];
+    const dark = document.body.classList.contains('dark-mode');
+    const color = dark ? choice.dark : choice.light;
+    if (choice.id === 'blue') {
+        document.body.style.removeProperty('--primary-color');
+        document.body.style.removeProperty('--focus-ring');
+    } else {
+        document.body.style.setProperty('--primary-color', color);
+        document.body.style.setProperty('--focus-ring', color + '47');
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && !dark) meta.setAttribute('content', color);
+}
+function setAccent(id) {
+    try { localStorage.setItem('accentColor', id); } catch (e) {}
+    applyAccent();
+    renderAccentPicker();
+    if (typeof showToast === 'function') {
+        const c = ACCENT_COLORS.find(a => a.id === id);
+        if (c) showToast('Warna aksen: ' + c.name);
+    }
+}
+function renderAccentPicker() {
+    const row = document.getElementById('accent-row');
+    if (!row) return;
+    const current = getAccentId();
+    const dark = document.body.classList.contains('dark-mode');
+    row.innerHTML = ACCENT_COLORS.map(a => (
+        '<button type="button" class="accent-dot' + (a.id === current ? ' selected' : '') + '" ' +
+        'style="--dot:' + (dark ? a.dark : a.light) + '" aria-label="' + a.name + '" ' +
+        'onclick="event.stopPropagation(); setAccent(\'' + a.id + '\')"></button>'
+    )).join('');
+}
+// Terapkan ulang saat mode gelap/terang berganti
+new MutationObserver(() => { applyAccent(); renderAccentPicker(); })
+    .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+applyAccent();
+renderAccentPicker();
+
+/* ========================== END FITUR: TEMA iOS 27 ========================== */
+
 // My Garden bootstrap — loaded last so every function is available.
 initializeApp();
 
 /* ========================== END FITUR: BOOTSTRAP / INISIALISASI APLIKASI ========================== */
 
+/* ============================================================
+ * FITUR: GETAR HAPTIK (iOS-like feedback)
+ * Hanya berjalan jika perangkat/browser mendukung navigator.vibrate.
+ * ============================================================ */
+function appHaptic(ms = 8) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+}
+document.addEventListener('click', (e) => {
+    const el = e.target.closest('.tab-button, .save-btn, .primary-action, .ios-chip');
+    if (el) appHaptic(el.classList.contains('save-btn') ? 14 : 8);
+}, true);
+
+
+/* ============================================================
+ * FITUR UI/UX TAMBAHAN (v2.3.0)
+ * 1. Salam sesuai waktu di header
+ * 2. Notifikasi saat offline / kembali online
+ * 3. Tombol kembali ke atas saat scroll
+ * 4. Salin jawaban AI dengan tekan lama
+ * 5. Chip saran pertanyaan di Asisten AI
+ * 6. Umpan balik sentuh pada tombol (lewat CSS, lihat ios27-extras.css)
+ * ============================================================ */
+
+// 2. Status jaringan
+window.addEventListener('offline', () => showToast('Anda sedang offline. Data tetap bisa dilihat.', 2600));
+window.addEventListener('online', () => showToast('Kembali online ✅', 2000));
+
+// 3. Tombol kembali ke atas
+(function appScrollTopButton() {
+    const btn = document.createElement('button');
+    btn.id = 'scroll-top-btn';
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'Kembali ke atas');
+    btn.textContent = '↑';
+    btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    document.body.appendChild(btn);
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+            btn.classList.toggle('is-visible', window.scrollY > 320);
+            ticking = false;
+        });
+    }, { passive: true });
+})();
+
+// 4. Salin jawaban AI dengan tekan lama
+(function appLongPressCopy() {
+    const wrap = document.getElementById('chat-messages');
+    if (!wrap) return;
+    let timer = null;
+    let startX = 0, startY = 0;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    wrap.addEventListener('pointerdown', (e) => {
+        const bubble = e.target.closest('.chat-message.ai .chat-bubble');
+        if (!bubble) return;
+        startX = e.clientX; startY = e.clientY;
+        timer = setTimeout(() => {
+            timer = null;
+            const clone = bubble.cloneNode(true);
+            const ts = clone.querySelector('.chat-timestamp');
+            if (ts) ts.remove();
+            const text = clone.innerText.trim();
+            copyTextToClipboard(text);
+            appHaptic(20);
+        }, 550);
+    });
+    wrap.addEventListener('pointermove', (e) => {
+        if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => wrap.addEventListener(ev, cancel));
+})();
+
+function copyTextToClipboard(text) {
+    const done = () => showToast('Jawaban disalin ✅', 1600);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else {
+        fallbackCopy(text, done);
+    }
+}
+function fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { showToast('Gagal menyalin'); }
+    ta.remove();
+}
+
+// 5. Chip saran pertanyaan di Asisten AI
+const AI_SUGGESTION_CHIPS = [
+    { label: '📊 Ringkasan kebun', text: 'ringkasan kebun' },
+    { label: '🧮 Hitung pupuk', text: '/hitung 250 * 0.05 kg' },
+    { label: '🌾 Total panen', text: 'total panen' },
+    { label: '📦 Stok pupuk', text: 'laporan stok pupuk' },
+    { label: '💰 Keuangan', text: 'ringkasan keuangan' },
+    { label: '🌱 Umur kebun', text: 'umur kebun' },
+    { label: '🔄 Konversi', text: '/konversi 2 ha ke m2' },
+    { label: '💹 Laba rugi', text: '/laba 5000000 3000000' },
+    { label: '❓ Bantuan AI', text: 'bantuan ai' }
+];
+function renderAiChips() {
+    const modalContent = document.querySelector('#ai-assistant-modal .modal-content');
+    const inputArea = modalContent && modalContent.querySelector('.chat-input-area');
+    if (!inputArea || document.getElementById('ai-chip-bar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'ai-chip-bar';
+    AI_SUGGESTION_CHIPS.forEach(chip => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ai-chip';
+        b.textContent = chip.label;
+        b.addEventListener('click', () => {
+            const input = document.getElementById('chat-input');
+            input.value = chip.text;
+            sendChatMessage();
+        });
+        bar.appendChild(b);
+    });
+    inputArea.parentNode.insertBefore(bar, inputArea);
+}
+const __openAiAssistantModalBase = openAiAssistantModal;
+openAiAssistantModal = function () {
+    __openAiAssistantModalBase();
+    renderAiChips();
+};
+
+/* ============================================================
+ * FITUR PETA v2.5.0
+ * - Cubit dua jari & roda mouse untuk zoom
+ * - Reset tampilan, cari pohon, salin peta
+ * ============================================================ */
+function applyMapTransform() {
+    const vp = document.getElementById('map-viewport');
+    if (vp) vp.style.transform = `translate(${mapTranslate.x}px, ${mapTranslate.y}px) scale(${mapScale})`;
+}
+
+function resetMapView() {
+    if (!activeMap) return;
+    mapScale = 1;
+    mapTranslate = { x: 0, y: 0 };
+    applyMapTransform();
+    appHaptic(8);
+}
+
+async function findTreeOnMap() {
+    if (!activeMap) { showToast('Buka peta dulu'); return; }
+    const trees = activeMap.trees || [];
+    if (trees.length === 0) { showToast('Peta ini belum punya pohon'); return; }
+    const res = await showInputSheet('Cari Pohon',
+        '<div class="form-group"><label>Nama pohon</label><input id="sheet-find-tree" placeholder="Ketik sebagian nama"></div>');
+    if (!res) return;
+    const q = String(res['sheet-find-tree'] || '').trim().toLowerCase();
+    if (!q) return;
+    const found = trees.filter(t => String(t.name || '').toLowerCase().includes(q));
+    if (found.length === 0) { showToast('Pohon tidak ditemukan'); return; }
+    const target = found[0];
+    const area = document.getElementById('map-canvas-area');
+    const w = area.clientWidth, h = area.clientHeight;
+    mapTranslate.x = w / 2 - (target.x + 24) * mapScale;
+    mapTranslate.y = h / 2 - (target.y + 24) * mapScale;
+    applyMapTransform();
+    const el = document.querySelector('.map-tree[data-id="' + target.id + '"]');
+    if (el) {
+        el.classList.add('found-pulse');
+        setTimeout(() => el.classList.remove('found-pulse'), 2400);
+    }
+    showToast(found.length > 1 ? `${found.length} pohon cocok, ditampilkan yang pertama` : 'Pohon ditemukan 🌳', 2200);
+}
+
+function duplicateMap(mapId) {
+    const src = maps.find(x => x.id === mapId);
+    if (!src) { showToast('Peta tidak ditemukan'); return; }
+    const stamp = Date.now();
+    let n = 0;
+    const idMap = {};
+    const newTrees = (src.trees || []).map(t => {
+        const nid = stamp + '-t' + (n++);
+        idMap[t.id] = nid;
+        return { id: nid, x: t.x, y: t.y, name: t.name, desc: t.desc, datePlanted: t.datePlanted,
+                 isLocked: !!t.isLocked, groupId: t.groupId || undefined, photos: [] };
+    });
+    const groupMap = {};
+    newTrees.forEach(t => {
+        if (t.groupId) {
+            if (!groupMap[t.groupId]) groupMap[t.groupId] = stamp + '-g' + Object.keys(groupMap).length;
+            t.groupId = groupMap[t.groupId];
+        } else { delete t.groupId; }
+    });
+    const newTexts = (src.texts || []).map(tx => Object.assign({}, tx, { id: stamp + '-x' + (n++) }));
+    maps.unshift({ id: String(stamp), title: src.title + ' (Salin)', gardenId: src.gardenId,
+                   gardenTitle: src.gardenTitle, desc: src.desc || '', trees: newTrees, texts: newTexts });
+    saveMaps();
+    renderMapList();
+    showToast('Peta disalin (tanpa foto & catatan pohon)', 2600);
+}
+
+(function mapGestures() {
+    const area = document.getElementById('map-canvas-area');
+    if (!area) return;
+    const fingers = new Map();
+    let pinch = null, locked = false, pinchedAt = 0;
+    const middle = () => {
+        const [p, q] = [...fingers.values()];
+        return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, d: Math.hypot(p.x - q.x, p.y - q.y) || 1 };
+    };
+    // fase capture: cubit tetap jalan walau jari mendarat di atas pohon atau teks
+    area.addEventListener('pointerdown', (e) => {
+        // mode gambar punya gesturnya sendiri
+        if (!activeMap || e.target.id === 'draw-pad') return;
+        if (e.isPrimary) { fingers.clear(); pinch = null; locked = false; }
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.size !== 2) return;
+        e.stopPropagation();
+        isPanning = false;
+        locked = true;
+        const r = document.getElementById('map-viewport').getBoundingClientRect(), m = middle();
+        pinch = { d: m.d, scale: mapScale, px: (m.x - r.left) / mapScale, py: (m.y - r.top) / mapScale,
+            ox: r.left - mapTranslate.x, oy: r.top - mapTranslate.y };
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+        if (!fingers.has(e.pointerId)) return;
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (!locked) return;
+        e.stopPropagation();
+        e.preventDefault();
+        if (!pinch || fingers.size < 2) return;
+        const m = middle();
+        mapScale = Math.max(0.2, Math.min(4, pinch.scale * m.d / pinch.d));
+        // titik di antara dua jari tetap di bawah jari
+        mapTranslate = { x: m.x - pinch.ox - pinch.px * mapScale, y: m.y - pinch.oy - pinch.py * mapScale };
+        applyMapTransform();
+    }, { capture: true, passive: false });
+    const drop = (e) => {
+        if (!fingers.delete(e.pointerId)) return;
+        if (locked) { pinch = null; pinchedAt = Date.now(); }
+    };
+    window.addEventListener('pointerup', drop, true);
+    window.addEventListener('pointercancel', drop, true);
+    // jangan sampai selesai mencubit malah membuka detail pohon
+    area.addEventListener('click', (e) => {
+        if (Date.now() - pinchedAt < 350 && e.target.closest('#map-viewport')) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+    area.addEventListener('wheel', (e) => {
+        if (!activeMap) return;
+        e.preventDefault();
+        zoomMap(e.deltaY < 0 ? 1.1 : 0.9);
+    }, { passive: false });
+})();
+
+
+/* ============================================================
+ * FITUR v2.6.0 — 10 FITUR BARU
+ * AI: konversi satuan, populasi tanam, laba rugi, kebutuhan pupuk,
+ *     umur kebun, bagikan jawaban, hapus obrolan
+ * Peta: statistik peta, pas-kan semua pohon
+ * UI: ketuk header untuk kembali ke atas
+ * ============================================================ */
+function aiParseNum(str) {
+    let t = String(str == null ? '' : str).trim();
+    if (!/^[\d.,]+$/.test(t)) return NaN;
+    const hasDot = t.includes('.'), hasComma = t.includes(',');
+    if (hasDot && hasComma) t = t.replace(/\./g, '').replace(',', '.');
+    else if (hasComma) t = t.replace(',', '.');
+    else if (hasDot && /^\d{1,3}(\.\d{3})+$/.test(t) && !/^0\./.test(t)) t = t.replace(/\./g, '');
+    const n = Number(t);
+    return isFinite(n) ? n : NaN;
+}
+
+function aiRupiah(n) {
+    const sign = n < 0 ? '-' : '';
+    return sign + 'Rp ' + Math.round(Math.abs(n)).toLocaleString('id-ID');
+}
+
+const AI_UNITS = {
+    luas:   { m2: 1, 'm²': 1, are: 100, ha: 10000, hektar: 10000, km2: 1e6, 'km²': 1e6 },
+    berat:  { g: 0.001, gram: 0.001, ons: 0.1, kg: 1, kuintal: 100, ton: 1000 },
+    volume: { ml: 0.001, cc: 0.001, l: 1, liter: 1 },
+    panjang:{ mm: 0.001, cm: 0.01, m: 1, meter: 1, km: 1000 }
+};
+
+function aiV50Convert(valueStr, fromU, toU) {
+    const value = aiParseNum(valueStr);
+    if (isNaN(value)) return 'Angka tidak terbaca. Contoh: **/konversi 2 ha ke m2**.';
+    for (const cat of Object.keys(AI_UNITS)) {
+        const table = AI_UNITS[cat];
+        if (fromU in table && toU in table) {
+            const result = value * table[fromU] / table[toU];
+            return `🔄 ${aiV40FormatNumber(value)} ${fromU} = **${aiV40FormatNumber(result)}** ${toU}`;
+        }
+    }
+    const known = Object.keys(AI_UNITS).map(c => `${c}: ${Object.keys(AI_UNITS[c]).join(', ')}`).join('\n');
+    return `Satuan tidak cocok atau belum saya kenal. Konversi hanya bisa antar satuan sejenis.\n\n${known}`;
+}
+
+function aiV50Population(pStr, lStr, aStr, bStr) {
+    const P = aiParseNum(pStr), L = aiParseNum(lStr), A = aiParseNum(aStr), B = aiParseNum(bStr);
+    if ([P, L, A, B].some(n => isNaN(n) || n <= 0)) return 'Semua angka harus lebih dari nol. Contoh: **/populasi 100x50 jarak 3x3**.';
+    const rows = Math.floor(P / A + 1e-9), cols = Math.floor(L / B + 1e-9);
+    const total = rows * cols;
+    const perHa = 10000 / (A * B);
+    return `🌱 **Populasi tanam (pola persegi)**\nLahan ${aiV40FormatNumber(P)} × ${aiV40FormatNumber(L)} m (${aiV40FormatNumber(P * L)} m²), jarak ${aiV40FormatNumber(A)} × ${aiV40FormatNumber(B)} m\nPerkiraan jumlah tanaman: **${total.toLocaleString('id-ID')}** (${rows} × ${cols})\nKerapatan teoritis: ${aiV40FormatNumber(perHa)} tanaman/ha\n\nCatatan: tepi lahan, jalan, dan parit belum dihitung.`;
+}
+
+function aiV50Profit(revStr, costStr) {
+    const rev = aiParseNum(revStr), cost = aiParseNum(costStr);
+    if (isNaN(rev) || isNaN(cost)) return 'Angka tidak terbaca. Contoh: **/laba 5000000 3000000** (pendapatan lalu biaya).';
+    const profit = rev - cost;
+    const margin = rev > 0 ? (profit / rev) * 100 : null;
+    const verdict = profit > 0 ? '✅ Untung' : (profit < 0 ? '⚠️ Rugi' : '➖ Impas');
+    let out = `💹 **${verdict}**\nPendapatan: ${aiRupiah(rev)}\nBiaya: ${aiRupiah(cost)}\nSelisih: **${aiRupiah(profit)}**`;
+    if (margin !== null) out += `\nMargin: ${aiV40FormatNumber(margin)}%`;
+    return out;
+}
+
+function aiV50Dose(nStr, dStr, priceStr) {
+    const n = aiParseNum(nStr), d = aiParseNum(dStr);
+    if (isNaN(n) || isNaN(d) || n <= 0 || d <= 0) return 'Angka tidak terbaca. Contoh: **/dosis 120 pohon 0.25 kg harga 15000**.';
+    const total = n * d;
+    let out = `🧪 **Kebutuhan pupuk**\n${n.toLocaleString('id-ID')} pohon × ${aiV40FormatNumber(d)} kg = **${aiV40FormatNumber(total)} kg**`;
+    if (priceStr) {
+        const price = aiParseNum(priceStr);
+        if (!isNaN(price)) out += `\nPerkiraan biaya (Rp ${price.toLocaleString('id-ID')}/kg): **${aiRupiah(total * price)}**`;
+    }
+    return out + '\n\nDosis sebenarnya mengikuti label produk dan anjuran penyuluh, bukan hasil hitungan ini.';
+}
+
+function aiV50GardenAges() {
+    if (typeof gardens === 'undefined' || !gardens || gardens.length === 0) return 'Belum ada kebun yang tercatat.';
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const lines = gardens.map(g => {
+        const name = mapEscape(g.title);
+        const d = g.dateTanam ? new Date(g.dateTanam + 'T00:00:00') : null;
+        if (!d || isNaN(d.getTime())) return `• **${name}**: tanggal tanam belum diisi`;
+        const days = Math.round((today - d) / 86400000);
+        if (days < 0) return `• **${name}**: mulai tanam ${-days} hari lagi`;
+        let months = (today.getFullYear() - d.getFullYear()) * 12 + (today.getMonth() - d.getMonth());
+        if (today.getDate() < d.getDate()) months--;
+        if (months < 0) months = 0;
+        const y = Math.floor(months / 12), m = months % 12;
+        const parts = [];
+        if (y) parts.push(`${y} tahun`);
+        if (m) parts.push(`${m} bulan`);
+        if (!parts.length) parts.push(`${days} hari`);
+        return `• **${name}**: ${parts.join(' ')} (${days.toLocaleString('id-ID')} hari)`;
+    });
+    return `🌱 **Umur kebun sejak tanggal tanam**\n${lines.join('\n')}`;
+}
+
+function aiV50ShareLast() {
+    const bubbles = document.querySelectorAll('#chat-messages .chat-message.ai .chat-bubble');
+    if (!bubbles.length) return 'Belum ada jawaban untuk dibagikan.';
+    const clone = bubbles[bubbles.length - 1].cloneNode(true);
+    const ts = clone.querySelector('.chat-timestamp');
+    if (ts) ts.remove();
+    const text = clone.innerText.trim();
+    if (navigator.share) {
+        navigator.share({ text }).catch(() => copyTextToClipboard(text));
+    } else {
+        copyTextToClipboard(text);
+    }
+    return '📤 Membuka menu bagikan untuk jawaban sebelumnya. Jika tidak muncul, jawabannya disalin ke papan klip.';
+}
+
+function aiResolveV50Intent(message) {
+    const raw = String(message || '').trim().toLowerCase();
+    let m;
+    if ((m = raw.match(/^\/?konversi\s+([\d.,]+)\s*([a-z²0-9]+)\s+(?:ke|to|jadi|=)\s+([a-z²0-9]+)$/))) return aiV50Convert(m[1], m[2], m[3]);
+    if (/^\/?konversi\b/.test(raw)) return 'Format konversi: **/konversi 2 ha ke m2**, **/konversi 3 kuintal ke kg**, atau **/konversi 500 ml ke liter**.';
+    if ((m = raw.match(/^\/?populasi\s+([\d.,]+)\s*[x×*]\s*([\d.,]+)\s+jarak\s+([\d.,]+)\s*[x×*]\s*([\d.,]+)$/))) return aiV50Population(m[1], m[2], m[3], m[4]);
+    if (/^\/?populasi\b/.test(raw)) return 'Format populasi: **/populasi 100x50 jarak 3x3** (panjang × lebar lahan dalam meter, lalu jarak tanam).';
+    if ((m = raw.match(/^\/?laba\s+(?:pendapatan\s+)?([\d.,]+)\s+(?:biaya\s+)?([\d.,]+)$/))) return aiV50Profit(m[1], m[2]);
+    if (/^\/?laba\b/.test(raw)) return 'Format laba rugi: **/laba 5000000 3000000** (pendapatan lalu biaya).';
+    if ((m = raw.match(/^\/?dosis\s+([\d.,]+)\s*(?:pohon|tanaman)?\s+([\d.,]+)\s*kg(?:\s+harga\s+([\d.,]+))?$/))) return aiV50Dose(m[1], m[2], m[3]);
+    if (/^\/?dosis\b/.test(raw)) return 'Format kebutuhan pupuk: **/dosis 120 pohon 0.25 kg harga 15000** (harga per kg boleh dikosongkan).';
+    if (/^\/?(umur kebun|usia kebun)\??$/.test(raw)) return aiV50GardenAges();
+    if (/^\/?(hapus chat|bersihkan chat|clear chat)$/.test(raw)) {
+        const box = document.getElementById('chat-messages');
+        if (box) box.innerHTML = '';
+        return 'Obrolan dibersihkan ✨ Data kebun tidak berubah.';
+    }
+    if (/^\/?bagikan$/.test(raw)) return aiV50ShareLast();
+    return null;
+}
+
+/* ---- Peta: statistik & pas-kan semua pohon ---- */
+function showMapStats() {
+    if (!activeMap) { showToast('Buka peta dulu'); return; }
+    const trees = activeMap.trees || [];
+    const texts = activeMap.texts || [];
+    if (trees.length === 0) {
+        showCustomDialog('Statistik Peta', `Peta <b>${mapEscape(activeMap.title)}</b> belum punya pohon.`);
+        return;
+    }
+    const locked = trees.filter(t => t.isLocked).length;
+    const groups = new Set(trees.filter(t => t.groupId).map(t => t.groupId)).size;
+    const dated = trees.filter(t => t.datePlanted && !isNaN(new Date(t.datePlanted).getTime()))
+                       .sort((a, b) => new Date(a.datePlanted) - new Date(b.datePlanted));
+    let html = `<b>${mapEscape(activeMap.title)}</b><br>🌳 Pohon: ${trees.length}<br>🔒 Terkunci: ${locked}<br>🔗 Grup: ${groups}<br>✎ Teks: ${texts.length}`;
+    if (dated.length) {
+        const oldest = dated[0], newest = dated[dated.length - 1];
+        html += `<br><br>Tertua: ${mapEscape(oldest.name || 'Tanpa nama')} (${mapEscape(oldest.datePlanted)})<br>Terbaru: ${mapEscape(newest.name || 'Tanpa nama')} (${mapEscape(newest.datePlanted)})`;
+    }
+    showCustomDialog('Statistik Peta', html);
+}
+
+function fitMapToTrees() {
+    if (!activeMap) { showToast('Buka peta dulu'); return; }
+    const trees = activeMap.trees || [];
+    if (trees.length === 0) { showToast('Peta ini belum punya pohon'); return; }
+    const area = document.getElementById('map-canvas-area');
+    const w = area.clientWidth, h = area.clientHeight;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    trees.forEach(t => {
+        minX = Math.min(minX, t.x); minY = Math.min(minY, t.y);
+        maxX = Math.max(maxX, t.x + 48); maxY = Math.max(maxY, t.y + 72);
+    });
+    const pad = 40;
+    const bw = (maxX - minX) + pad * 2, bh = (maxY - minY) + pad * 2;
+    mapScale = Math.max(0.3, Math.min(1.5, Math.min(w / bw, h / bh)));
+    mapTranslate.x = w / 2 - ((minX + maxX) / 2) * mapScale;
+    mapTranslate.y = h / 2 - ((minY + maxY) / 2) * mapScale;
+    applyMapTransform();
+    appHaptic(8);
+}
+
+/* ---- UI: ketuk header untuk kembali ke atas (seperti status bar iOS) ---- */
+(function headerTapToTop() {
+    const header = document.querySelector('.dashboard-header');
+    if (!header) return;
+    header.addEventListener('click', (e) => {
+        if (e.target.closest('button, .profile-avatar, a, input')) return;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+})();
+
+/* ============================================================
+ * v2.7.0 — NAVIGASI NATIVE iOS
+ * 1. showIosConfirm: dialog konfirmasi bergaya UIAlertController
+ * 2. Tombol Kembali: tutup lapisan teratas dulu, baru tanya sebelum keluar
+ * 3. Usap dari tepi kiri untuk kembali (seperti iOS)
+ * 4. Usap sheet ke bawah untuk menutup
+ * ============================================================ */
+
+// ---- 1. Dialog konfirmasi iOS yang bisa dipakai ulang ----
+function showIosConfirm(opts) {
+    const o = Object.assign({
+        title: 'Konfirmasi', message: '', confirmText: 'Ya', cancelText: 'Batal',
+        destructive: false, tag: '', onConfirm: null, onCancel: null
+    }, opts || {});
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'ios-alert-backdrop';
+    backdrop.setAttribute('data-confirm', '1');
+    if (o.tag) backdrop.setAttribute('data-' + o.tag, '1');
+
+    const box = document.createElement('div');
+    box.className = 'ios-alert-box';
+    box.setAttribute('role', 'alertdialog');
+
+    const titleEl = document.createElement('h3');
+    titleEl.className = 'ios-alert-title';
+    titleEl.textContent = o.title;
+
+    const msgEl = document.createElement('p');
+    msgEl.className = 'ios-alert-msg';
+    msgEl.textContent = o.message;
+
+    const actions = document.createElement('div');
+    actions.className = 'ios-alert-actions';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'ios-alert-btn is-cancel';
+    cancelBtn.setAttribute('data-role', 'cancel');
+    cancelBtn.textContent = o.cancelText;
+
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'ios-alert-btn is-confirm' + (o.destructive ? ' is-destructive' : '');
+    okBtn.setAttribute('data-role', 'confirm');
+    okBtn.textContent = o.confirmText;
+
+    let done = false;
+    const close = (cb) => {
+        if (done) return;
+        done = true;
+        backdrop.classList.remove('is-open');
+        setTimeout(() => backdrop.remove(), 250);
+        if (typeof cb === 'function') cb();
+    };
+    cancelBtn.onclick = () => close(o.onCancel);
+    okBtn.onclick = () => close(o.onConfirm);
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(o.onCancel); });
+
+    actions.appendChild(cancelBtn);
+    actions.appendChild(okBtn);
+    box.appendChild(titleEl);
+    box.appendChild(msgEl);
+    box.appendChild(actions);
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    requestAnimationFrame(() => backdrop.classList.add('is-open'));
+    return backdrop;
+}
+
+// ---- 2. Tombol Kembali ----
+const APP_GUARD_STATE = { mg: 'guard' };
+let appExitStage = 0; // 0 normal, 1 menuju base, 2 meninggalkan aplikasi
+
+function appEnsureGuard() {
+    if (appExitStage) return;
+    if (history.state && history.state.mg === 'guard') return;
+    try { history.pushState(APP_GUARD_STATE, ''); } catch (e) {}
+}
+
+// Menutup satu lapisan teratas. Mengembalikan true jika ada yang ditutup.
+function appCloseTopLayer() {
+    const lightbox = document.querySelector('.modal-backdrop');
+    if (lightbox) { lightbox.click(); return true; }
+
+    const alerts = document.querySelectorAll('.ios-alert-backdrop.is-open');
+    if (alerts.length) {
+        const bd = alerts[alerts.length - 1];
+        const btn = bd.querySelector('[data-role="cancel"]') || bd.querySelector('.ios-alert-btn');
+        if (btn) { btn.click(); return true; }
+    }
+
+    const conf = document.getElementById('confirm-dialog-overlay');
+    if (conf && conf.style.display === 'flex') { closeCustomConfirm(); return true; }
+
+    const txt = document.getElementById('text-dialog-overlay');
+    if (txt && txt.style.display === 'flex') { closeTextDialog(); return true; }
+
+    const prev = document.getElementById('avatarPreviewModal');
+    if (prev && prev.style.display === 'flex') { closeAvatarPreview(); return true; }
+
+    const menu = document.getElementById('avatarMenu');
+    if (menu && parseFloat(menu.style.bottom) === 0) { closeAvatarMenu(); return true; }
+
+    const modals = Array.from(document.querySelectorAll('.modal.active')).filter(m => m.style.display !== 'none');
+    if (modals.length) {
+        let top = modals[0], topZ = -1;
+        modals.forEach(m => {
+            const z = parseInt(getComputedStyle(m).zIndex, 10) || 0;
+            if (z >= topZ) { top = m; topZ = z; }
+        });
+        if (top.id === 'sheet-modal') {
+            const cancel = document.getElementById('sheet-cancel');
+            if (cancel) { cancel.click(); return true; }
+        }
+        if (top.id === 'register-modal') { handleCancelRegistration(); return true; }
+        closeModal(top.id);
+        return true;
+    }
+
+    if (document.body.classList.contains('editor-active') && activeMap) { closeMapView(); return true; }
+
+    const ft = document.getElementById('finance-transaction-view');
+    if (currentRecordType === 'Keuangan' && ft && ft.style.display && ft.style.display !== 'none') {
+        closeFinanceBook();
+        return true;
+    }
+
+    if (isSettingsOpen) { toggleSettings(); return true; }
+
+    if (currentRecordType && currentRecordType !== 'Dashboard') { renderContent('Dashboard'); return true; }
+
+    return false;
+}
+
+function appShowExitDialog() {
+    if (document.querySelector('.ios-alert-backdrop[data-exit]')) return;
+    showIosConfirm({
+        title: 'Keluar dari My Garden?',
+        message: 'Data kebun Anda tersimpan aman di perangkat ini.',
+        confirmText: 'Keluar',
+        cancelText: 'Tetap di sini',
+        destructive: true,
+        tag: 'exit',
+        onConfirm: appExitApp,
+        onCancel: appEnsureGuard
+    });
+}
+
+function appExitApp() {
+    appExitStage = 1;
+    history.back();
+    // Jika tidak ada riwayat lagi, popstate tidak terpicu: pulihkan aplikasi.
+    setTimeout(() => {
+        if (appExitStage === 1) { appExitStage = 0; appEnsureGuard(); showToast('Tutup aplikasi dari menu perangkat untuk keluar.', 2800); }
+    }, 700);
+}
+
+window.addEventListener('popstate', () => {
+    if (appExitStage === 1) {
+        appExitStage = 2;
+        history.back();
+        setTimeout(() => {
+            if (appExitStage === 2) {
+                appExitStage = 0;
+                appEnsureGuard();
+                try { window.close(); } catch (e) {}
+                showToast('Tutup aplikasi dari menu perangkat untuk keluar.', 2800);
+            }
+        }, 700);
+        return;
+    }
+    if (appExitStage === 2) return;
+    appEnsureGuard();
+    if (appCloseTopLayer()) return;
+    appShowExitDialog();
+});
+
+(function appArmBackGuard() {
+    if (!(history.state && history.state.mg === 'guard')) {
+        if (!history.state) { try { history.replaceState({ mg: 'base' }, ''); } catch (e) {} }
+        try { history.pushState(APP_GUARD_STATE, ''); } catch (e) {}
+    }
+    // Sebagian browser mengabaikan entri riwayat tanpa interaksi pengguna: pastikan penjaga ada setelah disentuh.
+    ['click', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, appEnsureGuard, true));
+})();
+
+// ---- 3. Usap dari tepi kiri untuk kembali ----
+(function appEdgeSwipeBack() {
+    let st = null;
+    document.addEventListener('touchstart', (e) => {
+        st = null;
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        if (t.clientX > 18) return;
+        if (document.body.classList.contains('editor-active')) return;
+        st = { x: t.clientX, y: t.clientY, time: Date.now() };
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+        if (!st) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - st.x, dy = Math.abs(t.clientY - st.y);
+        const fast = Date.now() - st.time < 700;
+        st = null;
+        if (dx > 70 && dy < 60 && fast) {
+            if (appCloseTopLayer()) appHaptic(10);
+        }
+    }, { passive: true });
+})();
+
+// ---- 4. Usap sheet ke bawah untuk menutup ----
+(function appSheetSwipeDown() {
+    let st = null;
+    const SKIP = new Set(['custom-dialog']);
+    document.addEventListener('touchstart', (e) => {
+        st = null;
+        if (e.touches.length !== 1) return;
+        const content = e.target.closest && e.target.closest('.modal.active .modal-content');
+        if (!content) return;
+        const modal = content.closest('.modal');
+        if (!modal || SKIP.has(modal.id) || modal.classList.contains('profile-modal')) return;
+        if (e.target.closest('button, input, textarea, select, a, label')) return;
+        const t = e.touches[0];
+        if (t.clientY - content.getBoundingClientRect().top > 56) return;
+        if (content.scrollTop > 0) return;
+        st = { content, modal, y: t.clientY, time: Date.now(), dy: 0, active: false };
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+        if (!st) return;
+        const dy = e.touches[0].clientY - st.y;
+        if (dy <= 0 && !st.active) { st = null; return; }
+        if (dy > 6) {
+            if (!st.active) { st.active = true; st.content.style.transition = 'none'; }
+            e.preventDefault();
+            st.dy = dy;
+            st.content.style.transform = `translateY(${dy}px)`;
+        }
+    }, { passive: false });
+    const finish = () => {
+        if (!st) return;
+        const s = st; st = null;
+        if (!s.active) return;
+        const velocity = s.dy / Math.max(1, Date.now() - s.time);
+        s.content.style.transition = 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)';
+        const reset = () => { s.content.style.transform = ''; s.content.style.transition = ''; };
+        if (s.dy > 110 || (s.dy > 40 && velocity > 0.5)) {
+            appCloseTopLayer();
+            setTimeout(reset, 400);
+        } else {
+            s.content.style.transform = '';
+            setTimeout(() => { s.content.style.transition = ''; }, 320);
+        }
+    };
+    document.addEventListener('touchend', finish, { passive: true });
+    document.addEventListener('touchcancel', finish, { passive: true });
+})();
+
+/* ============================================================
+ * v2.8.0 — PANEL LOGIN / DAFTAR iOS 27
+ * Tombol lihat password, Enter untuk lanjut/masuk, getar saat gagal.
+ * ============================================================ */
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest && e.target.closest('.auth-eye');
+    if (!btn) return;
+    const input = document.getElementById(btn.getAttribute('data-target'));
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.classList.toggle('is-on', show);
+    btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+    btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+    input.focus();
+    try { const n = input.value.length; input.setSelectionRange(n, n); } catch (err) {}
+});
+
+(function authEnterKeys() {
+    const user = document.getElementById('username');
+    const pass = document.getElementById('password');
+    if (user) user.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); if (pass) pass.focus(); }
+    });
+    if (pass) pass.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); handleLogin(); }
+    });
+    const regUser = document.getElementById('reg-username');
+    const regPass = document.getElementById('reg-password');
+    if (regUser) regUser.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); if (regPass) regPass.focus(); }
+    });
+})();
+
+// Getar + goyang kartu saat login gagal (logika login asli tidak diubah)
+const __handleLoginBase = handleLogin;
+handleLogin = async function () {
+    await __handleLoginBase.apply(this, arguments);
+    const err = document.getElementById('login-error');
+    if (err && err.style.display === 'block') {
+        const shell = document.querySelector('.auth-shell');
+        if (shell) {
+            shell.classList.remove('is-shake');
+            void shell.offsetWidth;
+            shell.classList.add('is-shake');
+        }
+        appHaptic(30);
+    }
+};
+
+
+/* v2.9 — Daftar: konfirmasi password, indikator kekuatan, error inline */
+(function authRegisterUX() {
+    const form = document.getElementById('register-form');
+    if (!form) return;
+    const $ = (id) => document.getElementById(id);
+    const user = $('reg-username'), pass = $('reg-password'), again = $('reg-confirm');
+    const meter = $('reg-meter'), hint = $('reg-hint'), error = $('reg-error');
+    const idle = hint.textContent;
+
+    function strength() {
+        const v = pass.value.trim();
+        let level = 0;
+        if (v) level = v.length < 8 ? 1 : (/\d|[^A-Za-z0-9]/.test(v) || v.length >= 12 ? 3 : 2);
+        meter.dataset.level = level;
+        hint.textContent = ['', 'Lemah, tambah panjangnya.', 'Cukup, tambah angka atau simbol.', 'Password kuat.'][level] || idle;
+    }
+    function fail(msg, field) {
+        error.textContent = msg;
+        error.hidden = false;
+        field.focus();
+        appHaptic(30);
+    }
+    form.addEventListener('input', () => { error.hidden = true; strength(); });
+    form.addEventListener('reset', () => {
+        error.hidden = true;
+        pass.type = again.type = 'password';
+        const eye = form.querySelector('.auth-eye');
+        eye.classList.remove('is-on');
+        eye.setAttribute('aria-pressed', 'false');
+        eye.setAttribute('aria-label', 'Tampilkan password');
+        setTimeout(strength);
+    });
+    form.querySelector('.auth-eye').addEventListener('click', () => {
+        setTimeout(() => { again.type = pass.type; });
+    });
+    pass.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); again.focus(); }
+    });
+    pass.setAttribute('enterkeyhint', 'next');
+
+    const base = handleRegister;
+    form.onsubmit = (e) => {
+        e.preventDefault();
+        const name = user.value.trim(), pw = pass.value.trim();
+        if (!name) return fail('Isi username dulu.', user);
+        if (registeredUsers.some(u => u.username === name)) return fail('Username sudah terdaftar. Coba yang lain.', user);
+        if (!pw) return fail('Isi password dulu.', pass);
+        if (pw !== again.value.trim()) return fail('Password tidak sama. Ketik ulang.', again);
+        const button = form.querySelector('.auth-primary');
+        if (button.disabled) return;
+        button.disabled = true;
+        base(e).finally(() => { button.disabled = false; });
+    };
+})();
+
+/* v2.11 — Catatan Bebas */
+let noteRange = null;
+function sanitizeNote(html) {
+    const doc = new DOMParser().parseFromString(html || '', 'text/html');
+    doc.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,svg,math').forEach(el => el.remove());
+    doc.body.querySelectorAll('*').forEach(el => [...el.attributes].forEach(a => {
+        if (/^on/i.test(a.name) || /^\s*(javascript|vbscript):/i.test(a.value)) el.removeAttribute(a.name);
+    }));
+    return doc.body.innerHTML;
+}
+function noteSearchText(r) {
+    const body = new DOMParser().parseFromString(r.notes || '', 'text/html').body.textContent;
+    return `${r.noteTitle || ''} ${body}`.toLowerCase();
+}
+function updateNoteCount() {
+    const editor = document.getElementById('rich-notes-editor'), out = document.getElementById('note-count');
+    if (!editor || !out) return;
+    const words = (editor.innerText.replace(/\u200B/g, '').trim().match(/\S+/g) || []).length;
+    out.textContent = words ? `${words} kata` : '';
+}
+function toggleNoteChecklist() {
+    const editor = document.getElementById('rich-notes-editor');
+    editor.focus({ preventScroll: true });
+    const current = () => { const n = getSelection().anchorNode; return n && (n.nodeType === 1 ? n : n.parentElement).closest('#rich-notes-editor ul'); };
+    let list = current();
+    if (list && !list.classList.contains('note-check')) { list.classList.add('note-check'); return; }
+    const before = new Set(editor.querySelectorAll('ul'));
+    document.execCommand('insertUnorderedList');
+    updateToolbarState();
+    list = [...editor.querySelectorAll('ul')].find(u => !before.has(u)) || current();
+    if (list) list.classList.add('note-check');
+}
+document.addEventListener('selectionchange', () => {
+    const sel = getSelection(), editor = document.getElementById('rich-notes-editor');
+    if (editor && sel.rangeCount && editor.contains(sel.anchorNode)) noteRange = sel.getRangeAt(0).cloneRange();
+});
+// bug: tombol toolbar merebut fokus sehingga keyboard menutup
+document.addEventListener('mousedown', e => { if (e.target.closest('#notes-toolbar button')) e.preventDefault(); });
+// bug: menggulir di atas foto memicu dialog hapus
+['touchmove', 'touchcancel'].forEach(t => document.addEventListener(t, () => clearTimeout(touchTimer), { passive: true }));
+document.addEventListener('input', e => { if (e.target.id === 'rich-notes-editor') updateNoteCount(); });
+// bug: tempelan dari web membawa gaya yang merusak tampilan
+document.addEventListener('paste', e => {
+    if (!e.target.closest || !e.target.closest('#rich-notes-editor')) return;
+    const text = e.clipboardData.getData('text/plain');
+    if (!text) return;
+    e.preventDefault();
+    document.execCommand('insertText', false, text);
+});
+document.addEventListener('click', e => {
+    const li = e.target.closest && e.target.closest('#rich-notes-editor ul.note-check > li');
+    if (li && e.clientX < li.getBoundingClientRect().left + 32) li.classList.toggle('done');
+});
+
+function decorateNotePreview(root, record) {
+    root.dataset.noteId = record.id;
+    const chips = root.querySelector('.note-chips'), body = chips && chips.nextElementSibling;
+    if (!chips || !body) return;
+    const add = (text) => { const c = document.createElement('span'); c.textContent = text; chips.appendChild(c); };
+    const date = new Date(record.date + 'T00:00');
+    add(isNaN(date) ? record.date : date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+    if (record.plantName && record.plantName !== 'Catatan Bebas') add('🌿 ' + record.plantName);
+    if (record.isPinned) add('📌 Disematkan');
+    const total = body.querySelectorAll('ul.note-check > li').length;
+    if (!total) return;
+    const done = body.querySelectorAll('ul.note-check > li.done').length;
+    const progress = document.createElement('div');
+    progress.className = 'note-progress';
+    progress.innerHTML = `<p>${done} dari ${total} selesai</p><div><i style="width:${done / total * 100}%"></i></div>`;
+    chips.after(progress);
+}
+
+/* v2.15 — centang dari pratinjau, bagikan, draf otomatis, pengingat backup */
+document.addEventListener('click', (e) => {
+    const li = e.target.closest && e.target.closest('#preview-modal.is-note ul.note-check > li');
+    if (!li) return;
+    const root = document.getElementById('preview-content');
+    const record = records.find(r => r.id === root.dataset.noteId);
+    if (!record) return;
+    li.classList.toggle('done');
+    record.notes = li.closest('.detail-value').innerHTML.trim();
+    saveRecords();
+    root.querySelector('.note-chips').innerHTML = '';
+    const bar = root.querySelector('.note-progress');
+    if (bar) bar.remove();
+    decorateNotePreview(root, record);
+    appHaptic(15);
+});
+
+async function shareNote(id) {
+    const record = records.find(r => r.id === id);
+    if (!record) return;
+    const box = document.createElement('div');
+    box.innerHTML = sanitizeNote(record.notes);
+    box.querySelectorAll('li').forEach(li => li.prepend(li.closest('ul.note-check') ? (li.classList.contains('done') ? '☑ ' : '☐ ') : '• '));
+    box.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+    box.querySelectorAll('li,div,p,ul').forEach(el => el.append('\n'));
+    const text = `${record.noteTitle}\n\n${box.textContent.replace(/\u200B/g, '').replace(/\n{3,}/g, '\n\n').trim()}`;
+    try {
+        if (navigator.share) await navigator.share({ title: record.noteTitle, text });
+        else { await navigator.clipboard.writeText(text); showToast('Catatan disalin'); }
+    } catch (err) {
+        if (err.name !== 'AbortError') showToast('Catatan tidak bisa dibagikan');
+    }
+}
+
+const draftKey = () => `noteDraft_${loggedInUsername}`;
+const isNewNote = () => document.getElementById('record-type').value === 'Notes' && !document.getElementById('record-id').value;
+document.addEventListener('input', (e) => {
+    if (!['rich-notes-editor', 'note-custom-title'].includes(e.target.id) || !isNewNote()) return;
+    const title = document.getElementById('note-custom-title').value;
+    const editor = document.getElementById('rich-notes-editor');
+    try {
+        if (title || editor.innerText.trim() || editor.querySelector('img')) localStorage.setItem(draftKey(), JSON.stringify({ title, html: editor.innerHTML }));
+        else localStorage.removeItem(draftKey());
+    } catch (err) { console.warn('Draf tidak tersimpan:', err); }
+});
+const openFormBase = openFormModal;
+openFormModal = function (type) {
+    openFormBase.apply(this, arguments);
+    if (type !== 'Notes') return;
+    let draft = null;
+    try { draft = JSON.parse(localStorage.getItem(draftKey())); } catch (err) {}
+    if (!draft) return;
+    document.getElementById('note-custom-title').value = draft.title;
+    document.getElementById('rich-notes-editor').innerHTML = sanitizeNote(draft.html);
+    updateNoteCount();
+    showToast('Draf terakhir dipulihkan');
+};
+const submitBase = handleFormSubmit;
+handleFormSubmit = async function (e) {
+    const fresh = isNewNote(), before = records.length;
+    await submitBase.apply(this, arguments);
+    if (fresh && records.length > before) localStorage.removeItem(draftKey());
+};
+
+const loadUserBase = loadUserData;
+loadUserData = async function () {
+    await loadUserBase.apply(this, arguments);
+    setTimeout(() => {
+        if (!loggedInUsername || !records.length) return;
+        const day = 86400000, asked = `backupAsked_${loggedInUsername}`;
+        if (Date.now() - Number(localStorage.getItem(`lastBackup_${loggedInUsername}`)) < 14 * day) return;
+        if (Date.now() - Number(localStorage.getItem(asked)) < 3 * day) return;
+        localStorage.setItem(asked, Date.now());
+        showConfirmDialog('Waktunya Backup', 'Data kebunmu hanya ada di perangkat ini. Buat backup sekarang?', exportData);
+    }, 3000);
+};
+
+/* v2.16 — pesan sukses cukup berupa toast, tanpa perlu menekan Tutup */
+const dialogBase = showCustomDialog;
+showCustomDialog = function (title, message, callback, actionText) {
+    const success = /^(Berhasil( Dihapus)?|Perubahan Berhasil|Impor Berhasil)$/.test(title);
+    if (success && !callback && !actionText) return showToast('✓ ' + String(message).replace(/\*\*/g, ''), 2800);
+    return dialogBase.apply(this, arguments);
+};
+
+/* v2.17 — pengingat pemupukan */
+function notificationCard() {
+    const state = 'Notification' in window ? Notification.permission : 'unsupported';
+    const text = {
+        granted: 'Notifikasi aktif selama aplikasi terbuka. Agar pasti berbunyi, tambahkan jadwal ke Kalender HP.',
+        default: 'Izinkan notifikasi agar kamu diingatkan saat jadwal pupuk tiba.',
+        denied: 'Notifikasi diblokir. Buka pengaturan HP atau browser, lalu izinkan notifikasi untuk My Garden.',
+        unsupported: 'Perangkat ini belum mendukung notifikasi. Di iPhone, pasang dulu aplikasi ke Layar Utama.'
+    }[state];
+    const button = state === 'default' ? '<button type="button" onclick="askNotification()">Aktifkan Notifikasi</button>'
+        : state === 'granted' ? '<button type="button" onclick="testNotification()">Tes Notifikasi</button>' : '';
+    return `<div class="notif-card"><p>${text}</p>${button}</div>`;
+}
+async function askNotification() {
+    const result = await Notification.requestPermission();
+    renderRemindersSection();
+    if (result === 'granted') testNotification();
+}
+function testNotification() {
+    sendMobileNotification('My Garden', 'Notifikasi pengingat sudah aktif.', 'tes');
+}
+
+function calendarFile(reminder) {
+    const stamp = (d) => new Date(d).toISOString().replace(/[-:]|\.\d{3}/g, '');
+    const title = reminder.title.replace(/([,;\\])/g, '\\$1').replace(/\n/g, ' ');
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//My Garden//ID', 'BEGIN:VEVENT', `UID:${reminder.id}@mygarden`,
+        `DTSTAMP:${stamp(Date.now())}`, `DTSTART:${stamp(reminder.dateDue)}`, 'DURATION:PT30M', `SUMMARY:${title}`,
+        ...(reminder.every ? [`RRULE:FREQ=DAILY;INTERVAL=${reminder.every}`] : []),
+        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+}
+function addToCalendar(reminder) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([calendarFile(reminder)], { type: 'text/calendar' }));
+    link.download = 'pengingat-pupuk.ics';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    showToast('Buka file kalender untuk menyimpan jadwal');
+}
+
+/* v2.20 — personalisasi */
+const getPref = (key) => localStorage.getItem('opt_' + key) || '';
+function applyPrefs() {
+    document.body.dataset.text = getPref('text');
+    document.body.dataset.bg = getPref('bg');
+    ['corner', 'tabs', 'glass', 'motion'].forEach(k => { document.body.dataset[k] = getPref(k); });
+    document.querySelectorAll('.pref-seg button').forEach(b => {
+        const on = getPref(b.parentElement.dataset.pref) === b.dataset.v;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on);
+    });
+}
+document.addEventListener('click', (e) => {
+    const button = e.target.closest && e.target.closest('.pref-seg button');
+    if (!button) return;
+    localStorage.setItem('opt_' + button.parentElement.dataset.pref, button.dataset.v);
+    applyPrefs();
+    appHaptic(10);
+});
+const hapticBase = appHaptic;
+appHaptic = function () { if (getPref('haptic') !== 'off') return hapticBase.apply(this, arguments); };
+applyPrefs();
+
+/* v2.22 — pengingat selesai hanya kalau catatannya tersimpan */
+var pendingReminderId = null;
+const pendingOpenBase = openFormModal;
+openFormModal = function () { pendingReminderId = null; return pendingOpenBase.apply(this, arguments); };
+const pendingSubmitBase = handleFormSubmit;
+handleFormSubmit = async function () {
+    const id = pendingReminderId, before = records.length;
+    await pendingSubmitBase.apply(this, arguments);
+    if (id && records.length > before) {
+        pendingReminderId = null;
+        reminders = reminders.filter(r => r.id !== id);
+        await saveReminders();
+        renderRemindersSection();
+    }
+};
+
+/* v3.0.4 — baris Credits di Pengaturan yang membuka halaman sendiri */
+(function () {
+    const view = document.getElementById('settings-view');
+    if (!view) return;
+    const chevron = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+    const AI = [
+        ['Claude', 'Anthropic', 'claude.ai', '#D97757'],
+        ['Gemini', 'Google', 'gemini.google.com', '#4C7DF0'],
+        ['ChatGPT', 'OpenAI', 'chatgpt.com', '#10A37F']
+    ];
+    let page = null;
+    const close = () => {
+        if (!page) return false;
+        const old = page;
+        page = null;
+        old.classList.add('leaving');
+        setTimeout(() => old.remove(), 250);
+        return true;
+    };
+    window.closeCredits = close;
+    function open() {
+        if (page) return;
+        page = document.createElement('div');
+        page.id = 'credits-page';
+        page.innerHTML = `
+            <header><button type="button" class="cr-back"><span>${chevron}</span>Pengaturan</button></header>
+            <h2>Credits</h2>
+            <h3>Developer</h3>
+            <div class="cr-list"><div class="cr-row"><i style="background:#1F8A4C">R</i><div><b>Randa</b><small>Pembuat My Garden</small></div></div></div>
+            <h3>Special Thanks</h3>
+            <div class="cr-list">${AI.map(([name, maker, site, tint]) => `
+                <a class="cr-row" href="https://${site}" target="_blank" rel="noopener"><i style="background:${tint}">${name[0]}</i>
+                    <div><b>${name}</b><small>${maker} · ${site}</small></div><em>${chevron}</em></a>`).join('')}</div>
+            <p>Terima kasih sudah membantu membangun My Garden.</p>`;
+        page.querySelector('.cr-back').onclick = close;
+        document.body.appendChild(page);
+    }
+    const group = document.createElement('div');
+    group.className = 'settings-group credits';
+    group.innerHTML = `<h3>Credits</h3><div class="settings-list">
+        <button type="button" class="cr-row"><i style="background:#8E8E93">★</i><div><b>Credits</b></div><em>${chevron}</em></button></div>`;
+    group.querySelector('button').onclick = open;
+    // di bawah Zona Berbahaya, di atas tombol Keluar
+    const logout = document.getElementById('logout-btn');
+    const anchor = logout && (logout.closest('.logout-action') || logout);
+    if (anchor) anchor.before(group);
+    else view.appendChild(group);
+    const layerBase = appCloseTopLayer;
+    appCloseTopLayer = function () { return close() || layerBase.apply(this, arguments); };
+})();
+
+/* v3.1 — progress bar backup */
+function backupProgress(title) {
+    const box = document.createElement('div');
+    box.id = 'backup-progress';
+    box.innerHTML = `<div role="dialog" aria-modal="true" aria-label="${title}"><h3>${title}</h3>
+        <div class="bp-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <p><span></span><b>0%</b></p></div>`;
+    document.body.appendChild(box);
+    let shown = 0;
+    const paint = (value, label) => {
+        shown = Math.max(shown, Math.min(100, value));
+        box.querySelector('i').style.width = shown + '%';
+        box.querySelector('b').textContent = Math.floor(shown) + '%';
+        box.querySelector('.bp-track').setAttribute('aria-valuenow', Math.floor(shown));
+        if (label) box.querySelector('span').textContent = label;
+    };
+    const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+    return {
+        paint,
+        // jeda singkat supaya layar sempat menggambar ulang
+        set: async (value, label) => { paint(value, label); await wait(40); },
+        finish: async (label) => { paint(100, label); await wait(600); box.remove(); },
+        close: () => box.remove()
+    };
+}
+function readWithProgress(file, onProgress) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+        reader.onload = () => { onProgress(1); resolve(reader.result); };
+        reader.onerror = () => reject(new Error('File tidak bisa dibaca.'));
+        reader.readAsArrayBuffer(file);
+    });
+}
