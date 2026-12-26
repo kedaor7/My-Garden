@@ -1,6 +1,6 @@
 # 🪴 My Garden
 
-**Version 3.1.0**
+**Version 3.1.0 [Latest]**
 
 A beautiful, feature-rich Progressive Web Application (PWA) and Android app designed to help farmers, hobbyists and gardening enthusiasts manage their gardens effortlessly. Built with a modern, iOS-inspired interface, it brings all your gardening needs into one place.
 
@@ -49,6 +49,13 @@ Open http://localhost:8000. Demo account: `user` / `123`.
 - **[html2canvas](https://html2canvas.hertzen.com/):** exports the garden map as an image.
 - **[JSZip](https://stuk.github.io/jszip/):** creates and reads backups.
 - **[Lottie](https://github.com/airbnb/lottie-web):** plays the opening animation.
+
+## 📂 Version
+My-Garden Version You Can Download:
+- **V2.0.4**
+- https://github.com/kedaor7/My-Garden/archive/refs/tags/V2.0.4.zip
+- **V3.1.0**
+https://github.com/kedaor7/My-Garden/archive/refs/tags/V3.1.0.zip
 
 ## 💖 Credits
 
