@@ -55,7 +55,7 @@ My-Garden Version:
 - **V2.0.4**
 https://github.com/kedaor7/MyGarden/releases/tag/V2.0.4
 - **V3.1.0**
-https://github.com/kedaor7/MyGarden/releases/tag/V3.1.0)
+https://github.com/kedaor7/MyGarden/releases/tag/V3.1.0
 
 ## 💖 Credits
 Developed by **Randa**.
