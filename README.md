@@ -1,39 +1,61 @@
-# 🪴 My Garden (Catatan Tanaman)
+# 🪴 My Garden
 
-A beautiful, feature-rich Progressive Web Application (PWA) designed to help farmers, hobbyists, and gardening enthusiasts manage their gardens effortlessly. Built with a modern, iOS-inspired interface, this app brings all your gardening needs into one place.
+**Version 3.1.0**
+
+A beautiful, feature-rich Progressive Web Application (PWA) and Android app designed to help farmers, hobbyists and gardening enthusiasts manage their gardens effortlessly. Built with a modern, iOS-inspired interface, it brings all your gardening needs into one place.
 
 ## ✨ Features
 
-* **🏡 Garden Management:** Keep track of your garden plots, plant varieties, plant count, and land area.
-* **🗺️ Interactive Garden Map:** Visually plot your plants on a virtual map. Supports multi-select, zooming, text labels, locking elements, and exporting your map layout as an image.
-* **💰 Financial Tracker:** Monitor your income and expenses with customizable ledgers, categorized records, and flexible date filtering (Weekly, Monthly, Yearly, Custom).
-* **📦 Inventory Control:** Easily manage your stock of fertilizers (Pupuk) and pesticides (Racun), tracking purchase dates, weights, and costs.
-* **📝 Notes & Gallery:** Document your gardening journey with rich-text notes and a dedicated photo gallery for your plants.
-* **🤖 AI Gardening Assistant:** A built-in chat interface to get instant gardening advice and tips.
-* **📊 Smart Dashboard:** View real-time statistics, a dynamic weather widget, time/date, and quick activity summaries.
-* **🌗 iOS-Native Feel & Dark Mode:** Enjoy a sleek, glassmorphism UI that automatically adapts to Light and Dark modes.
-*  **👤 Profile:** You can add and customize your profile photo.
-*  **⚙️ Account:** You can permanently delete your account, sign out, create new account, change password, change username.
-*  **💾 Saving:** You can backup(export and import) your account data as .json file. This system using indexeddb and local storage, and can download your media on galery to save to your phone.
-* **And many more features, check it out!**
-  
-## 🚀 How to Use
+- **🏡 Garden Management:** Track garden plots, plant varieties, plant counts and land area.
+- **🌱 Activity Records:** Log fertilizing, spraying, harvests, maintenance, pruning and castration, with a fertilizer dose calculator.
+- **🔔 Fertilizing Reminders:** Date and time reminders with optional repeats, calendar export and scheduled alarms in the Android app.
+- **🗺️ Interactive Garden Map:** Plot plants with multi-select, two-finger zoom, lockable text labels and image export. Draw layouts and land boundaries with marker, line, rectangle, boundary, eraser and undo tools.
+- **💰 Financial Tracker:** Monitor income and expenses with multiple ledgers and Weekly, Monthly, Yearly or Custom filters.
+- **📦 Inventory Control:** Manage fertilizer (Pupuk) and pesticide (Racun) stock, purchase dates, weights and costs.
+- **📝 Free Notes:** Rich text, highlighter, checklists, photos, automatic drafts and sharing.
+- **🖼️ Photo Gallery:** Monthly grouping, full-screen viewer with swipe and pinch zoom, and a built-in editor to crop, rotate and add text.
+- **🤖 AI Gardening Assistant:** A built-in offline, rule-based chat that summarizes your own garden data.
+- **📊 Smart Dashboard:** Statistics, weather widget, date and time, and quick actions.
+- **🎨 Appearance:** Light and dark mode, seven accent colors including Burgundy, seven backgrounds, text size, card corners, glass effect and motion settings.
+- **👤 Profile and Account:** Profile photo, create account, change username or password, sign out and delete account.
+- **💾 Backup:** Export and import your data as `.zip` (older `.json` backups can still be imported), with a progress bar.
 
-Since this is a client-side web application, running it is incredibly simple:
-1. open https://kedaor7.github.io/My-Garden/ to your browser or chrome, then add or install to your home screen.
+## 📥 Download
 
-## ! Reminder:
-if you uninstall the application/pwa, you must be backup your account first. (settings, export as .json)
-if you wanna backup your account, you can import your .json (you download/export before..)
+- **Android (8.0+):** download the APK from the [Releases](../../releases) page. Older versions are available there too.
+- **iPhone:** host the web version (for example with GitHub Pages), open it in Safari, then choose **Add to Home Screen**.
+
+## 🚀 Run the web version
+
+```bash
+git clone https://github.com/<kedaor7>/My-Garden.git
+cd My-Garden
+python3 -m http.server 8000
+```
+
+Open http://localhost:8000. Demo account: `user` / `123`.
+
+## ⚠️ Important: back up your data
+
+- Your data is stored only on your device. Uninstalling the app or PWA can erase it.
+- Before uninstalling or switching phones, go to **Settings → Cadangkan Data** and keep the `.zip` file somewhere safe.
+- To restore, go to **Settings → Pulihkan Data** and choose your backup file.
+- On iPhone, reminders are not reliable while the app is closed, so add them to your calendar.
 
 ## 🛠️ Technologies Used
 
-* **HTML5 & CSS3:** Utilizing CSS Variables, Flexbox, Grid, and Glassmorphism effects for a native-app feel.
-* **JavaScript (Vanilla):** For all application logic, state management, and UI interactions.
-* **[html2canvas](https://html2canvas.hertzen.com/):** For rendering and exporting the interactive garden map to an image.
+- **HTML5 & CSS3:** CSS variables, Flexbox, Grid and glassmorphism effects.
+- **JavaScript (Vanilla):** application logic, state management and UI interactions, with IndexedDB and local storage.
+- **[html2canvas](https://html2canvas.hertzen.com/):** exports the garden map as an image.
+- **[JSZip](https://stuk.github.io/jszip/):** creates and reads backups.
+- **[Lottie](https://github.com/airbnb/lottie-web):** plays the opening animation.
 
 ## 💖 Credits
 
-* Developed by **Randa**
-* 🤖 *Special thanks to **Google Gemini** for the coding assistance, logic structuring, and UI/UX implementation support in building this application!*
+Developed by **Randa**.
 
+🤖 Special thanks to my AI assistants for coding help, logic structuring and UI/UX support:
+
+- **Google Gemini**
+- **Claude** by Anthropic
+- **ChatGPT** by OpenAI
