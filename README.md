@@ -51,14 +51,13 @@ Open http://localhost:8000. Demo account: `user` / `123`.
 - **[Lottie](https://github.com/airbnb/lottie-web):** plays the opening animation.
 
 ## 📂 Version
-My-Garden Version You Can Download:
+My-Garden Version:
 - **V2.0.4**
-- https://github.com/kedaor7/My-Garden/archive/refs/tags/V2.0.4.zip
+https://github.com/kedaor7/MyGarden/releases/tag/V2.0.4
 - **V3.1.0**
-https://github.com/kedaor7/My-Garden/archive/refs/tags/V3.1.0.zip
+https://github.com/kedaor7/MyGarden/releases/tag/V3.1.0)
 
 ## 💖 Credits
-
 Developed by **Randa**.
 
 🤖 Special thanks to my AI assistants for coding help, logic structuring and UI/UX support:
