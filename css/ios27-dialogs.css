@@ -1,0 +1,377 @@
+/* =====================================================================
+   My Garden — iOS 27 DIALOG LAYER (v2.2.8)
+   Dimuat SETELAH ios27.css. Mengubah tampilan semua dialog agar mirip
+   UIAlertController / sheet iOS 27: kartu kaca, tombol berpemisah,
+   sudut membulat, dan dukungan mode gelap. Tidak mengubah logika.
+   Untuk mematikan: hapus <link> css/ios27-dialogs.css di index.html.
+   ===================================================================== */
+
+/* ---------- 1. Token dialog ---------- */
+:root {
+    --dlg-bg: rgba(248, 248, 250, 0.92);
+    --dlg-text: #000;
+    --dlg-sub: rgba(60, 60, 67, 0.75);
+    --dlg-sep: rgba(60, 60, 67, 0.22);
+    --dlg-blue: #007AFF;
+    --dlg-red: #FF3B30;
+    --dlg-fill: rgba(120, 120, 128, 0.12);
+    --dlg-scrim: rgba(0, 0, 0, 0.32);
+    --dlg-radius: 26px;
+}
+.dark-mode {
+    --dlg-bg: rgba(44, 44, 46, 0.92);
+    --dlg-text: #fff;
+    --dlg-sub: rgba(235, 235, 245, 0.7);
+    --dlg-sep: rgba(84, 84, 88, 0.65);
+    --dlg-blue: #0A84FF;
+    --dlg-red: #FF453A;
+    --dlg-fill: rgba(120, 120, 128, 0.32);
+    --dlg-scrim: rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- 2. Alert konfirmasi (#confirm-dialog-overlay) ---------- */
+#confirm-dialog-overlay {
+    background: var(--dlg-scrim) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+    backdrop-filter: blur(10px) saturate(140%) !important;
+    padding: 20px;
+    box-sizing: border-box;
+}
+#confirm-dialog-overlay > div {
+    background: var(--dlg-bg) !important;
+    border: none !important;
+    border-radius: var(--dlg-radius) !important;
+    padding: 0 !important;
+    width: 270px !important;
+    max-width: 90% !important;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28) !important;
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    backdrop-filter: blur(40px) saturate(180%);
+    animation: iosDlgIn 0.28s var(--ios-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+#confirm-dialog-overlay #confirm-icon {
+    font-size: 34px !important;
+    margin: 22px 16px 4px !important;
+}
+#confirm-dialog-overlay #confirm-message {
+    color: var(--dlg-text) !important;
+    font-size: 15px !important;
+    line-height: 1.4 !important;
+    margin: 0 16px 20px !important;
+    font-weight: 600;
+}
+#confirm-dialog-overlay > div > div:last-child {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 !important;
+    border-top: 0.5px solid var(--dlg-sep);
+}
+#confirm-dialog-overlay button {
+    margin: 0 !important;
+    padding: 14px 8px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    font-size: 17px !important;
+    font-weight: 400 !important;
+    background: transparent !important;
+    color: var(--dlg-blue) !important;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#confirm-dialog-overlay #btn-confirm-cancel {
+    color: var(--dlg-blue) !important;
+}
+#confirm-dialog-overlay #btn-confirm-ok {
+    font-weight: 600 !important;
+    border-left: 0.5px solid var(--dlg-sep) !important;
+}
+/* Mode Alert (satu tombol): tombol Batal disembunyikan JS, lebarkan tombol Oke */
+#confirm-dialog-overlay #btn-confirm-cancel[style*="none"] + #btn-confirm-ok {
+    grid-column: 1 / -1;
+    border-left: none !important;
+}
+#confirm-dialog-overlay button:active { background: var(--dlg-fill) !important; }
+
+/* ---------- 3. Dialog teks (#text-dialog-overlay) ---------- */
+#text-dialog-overlay {
+    background: var(--dlg-scrim) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+    backdrop-filter: blur(10px) saturate(140%) !important;
+}
+#text-dialog-overlay > div {
+    background: var(--dlg-bg) !important;
+    border: none !important;
+    border-radius: var(--dlg-radius) !important;
+    padding: 22px 18px 14px !important;
+    width: 290px !important;
+    max-width: 92% !important;
+    color: var(--dlg-text) !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28) !important;
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    backdrop-filter: blur(40px) saturate(180%);
+    animation: iosDlgIn 0.28s var(--ios-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+#text-dialog-overlay #dialog-title {
+    color: var(--dlg-text) !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    text-align: center;
+    margin: 0 0 12px !important;
+}
+#text-dialog-overlay label {
+    color: var(--dlg-sub) !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    margin: 0 0 6px 4px !important;
+}
+#text-dialog-overlay input[type="text"],
+#text-dialog-overlay input[type="number"] {
+    background: var(--dlg-fill) !important;
+    border: none !important;
+    border-radius: 12px !important;
+    color: var(--dlg-text) !important;
+    padding: 11px 12px !important;
+    font-size: 16px !important;
+    margin-bottom: 12px !important;
+    outline: none;
+}
+#text-dialog-overlay input:focus {
+    box-shadow: 0 0 0 3px var(--focus-ring, rgba(0,122,255,0.28)) !important;
+}
+#text-dialog-overlay #btn-lock-text {
+    background: var(--dlg-fill) !important;
+    border: none !important;
+    border-radius: 12px !important;
+}
+#text-dialog-overlay > div > div:last-child button {
+    border-radius: 13px !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    padding: 13px !important;
+    border: none !important;
+}
+#text-dialog-overlay > div > div:last-child > div:first-child button:first-child {
+    background: var(--dlg-fill) !important;
+    color: var(--dlg-blue) !important;
+}
+#text-dialog-overlay > div > div:last-child > div:first-child button:last-child {
+    background: var(--dlg-blue) !important;
+    color: #fff !important;
+}
+#text-dialog-overlay #btn-delete-text {
+    background: transparent !important;
+    color: var(--dlg-red) !important;
+    border: none !important;
+    font-weight: 500 !important;
+}
+
+/* ---------- 4. Dialog umum (#custom-dialog & form-form konfirmasi) ---------- */
+#custom-dialog {
+    align-items: center !important;
+    justify-content: center;
+    padding: 20px;
+}
+#custom-dialog .modal-content {
+    border-radius: var(--dlg-radius) !important;
+    background: var(--dlg-bg) !important;
+    width: 280px !important;
+    max-width: 92% !important;
+    max-height: none !important;
+    padding: 22px 16px 0 !important;
+    overflow: hidden;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28) !important;
+    animation: iosDlgIn 0.28s var(--ios-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+#custom-dialog .modal-content::before { display: none; }
+#custom-dialog #dialog-title {
+    color: var(--dlg-text) !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    margin: 0 0 6px !important;
+}
+#custom-dialog #dialog-message {
+    color: var(--dlg-sub) !important;
+    font-size: 13.5px !important;
+    line-height: 1.4 !important;
+    margin: 0 0 18px !important;
+}
+#custom-dialog .form-actions {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0 !important;
+    margin: 0 -16px !important;
+    border-top: 0.5px solid var(--dlg-sep);
+}
+#custom-dialog .form-actions > button {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 14px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 17px !important;
+    font-weight: 400 !important;
+    color: var(--dlg-blue) !important;
+    cursor: pointer;
+}
+#custom-dialog .form-actions > button + button {
+    border-top: 0.5px solid var(--dlg-sep);
+}
+#custom-dialog .form-actions > button.danger-btn { color: var(--dlg-red) !important; font-weight: 600 !important; }
+#custom-dialog .form-actions > button.save-btn { font-weight: 600 !important; }
+#custom-dialog .form-actions > button:active { background: var(--dlg-fill) !important; }
+
+/* ---------- 5. Alert kustom (showCustomAlert) ---------- */
+.ios-alert-backdrop {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--dlg-scrim);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+    z-index: 2147483647 !important;
+    opacity: 0;
+    transition: opacity 0.25s ease-out;
+    padding: 20px;
+    box-sizing: border-box;
+}
+.ios-alert-backdrop.is-open { opacity: 1; }
+.ios-alert-box {
+    background: var(--dlg-bg);
+    width: 270px;
+    max-width: 92%;
+    border-radius: var(--dlg-radius);
+    overflow: hidden;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28);
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    backdrop-filter: blur(40px) saturate(180%);
+    transform: scale(1.06);
+    transition: transform 0.35s var(--ios-spring, cubic-bezier(0.32, 1.25, 0.4, 1));
+}
+.ios-alert-backdrop.is-open .ios-alert-box { transform: scale(1); }
+.ios-alert-title {
+    margin: 20px 16px 4px;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--dlg-text);
+    line-height: 1.3;
+}
+.ios-alert-msg {
+    margin: 0 16px 18px;
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: var(--dlg-sub);
+}
+.ios-alert-btn {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 13px;
+    border: none;
+    border-top: 0.5px solid var(--dlg-sep);
+    background: transparent;
+    color: var(--dlg-blue);
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.ios-alert-btn:active { background: var(--dlg-fill); }
+
+/* ---------- 6. Toast (showToast) ---------- */
+.app-toast.ios-toast {
+    position: fixed;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    max-width: 86%;
+    padding: 11px 18px;
+    border-radius: 999px;
+    background: var(--dlg-bg);
+    color: var(--dlg-text);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), inset 0 0.5px 0 rgba(255,255,255,0.5);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    z-index: 1000000082;
+    pointer-events: none;
+}
+
+/* ---------- 7. Sheet (#sheet-modal) ---------- */
+#sheet-modal .modal-content {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+}
+#sheet-inner h3 {
+    color: var(--dlg-text);
+    font-size: 17px;
+    font-weight: 700;
+    text-align: center;
+}
+#sheet-inner p { color: var(--dlg-sub); font-size: 14px; line-height: 1.4; text-align: center; }
+#sheet-inner > div:last-child {
+    gap: 10px !important;
+}
+#sheet-inner #sheet-cancel,
+#sheet-inner #sheet-save {
+    flex: 1;
+    border: none;
+    border-radius: 14px;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+#sheet-inner #sheet-cancel { background: var(--dlg-fill); color: var(--dlg-blue); }
+#sheet-inner #sheet-save { background: var(--dlg-blue); color: #fff; }
+
+/* ---------- 8. Pratinjau foto profil ---------- */
+#avatarPreviewModal {
+    background: rgba(0, 0, 0, 0.6) !important;
+}
+#avatarPreviewModal img {
+    border-radius: 22px !important;
+}
+#avatarPreviewModal button {
+    background: rgba(255, 255, 255, 0.18) !important;
+    border-radius: 999px !important;
+    padding: 12px 26px !important;
+    font-weight: 600;
+}
+
+/* ---------- 9. Animasi ---------- */
+@keyframes iosDlgIn {
+    from { opacity: 0; transform: scale(1.06); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #confirm-dialog-overlay > div,
+    #text-dialog-overlay > div,
+    #custom-dialog .modal-content,
+    .ios-alert-box,
+    .ios-alert-backdrop { animation: none !important; transition: none !important; }
+}
+
+/* ---------- 10. Dialog konfirmasi dua tombol (showIosConfirm) ---------- */
+.ios-alert-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 0.5px solid var(--dlg-sep);
+}
+.ios-alert-actions .ios-alert-btn {
+    border-top: none;
+    font-weight: 400;
+    padding: 14px 8px;
+}
+.ios-alert-actions .ios-alert-btn.is-confirm {
+    font-weight: 600;
+    border-left: 0.5px solid var(--dlg-sep);
+}
+.ios-alert-actions .ios-alert-btn.is-destructive { color: var(--dlg-red); }

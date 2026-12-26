@@ -314,7 +314,7 @@ body.dark-mode .finance-card-premium {
 .main-action-btn {
     height: 40px !important;
     padding: 0 15px !important;
-    background: #007AFF;
+    background: var(--primary-color);
     color: white;
     border: none;
     border-radius: 20px;
@@ -600,105 +600,201 @@ body {
     background: var(--secondary-bg); border: 1px solid var(--border-color);
 }
 
-/* --- 2. NAVIGATION BAR --- */
-/* --- 2. ULTRA-MODERN NAVIGATION BAR --- */
+/* --- 2. NAVIGATION BAR (iOS 27 Liquid Glass) --- */
 .tab-nav {
-    position: fixed; 
-    bottom: 24px; 
+    position: fixed;
+    bottom: calc(12px + var(--safe-bottom, 0px));
     left: 50%;
     transform: translateX(-50%);
-    width: calc(100% - 32px);
+    width: calc(100% - 28px);
     max-width: 480px;
     z-index: 1000;
-    
-    /* Ultra Glassmorphism dengan pantulan cahaya */
-    background: linear-gradient(135deg, rgba(255,255,255,0.85), rgba(255,255,255,0.65));
-    backdrop-filter: blur(30px) saturate(250%);
-    -webkit-backdrop-filter: blur(30px) saturate(250%);
-    
-    /* Inner reflection & outer shadow */
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    box-shadow: 
-        0 20px 40px rgba(0, 0, 0, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 1);
-        
-    margin: 0; 
-    padding: 8px 12px;
-    display: flex; 
-    gap: 8px; /* Jarak antar tombol yang presisi */
+
+    /* Kaca cair: blur kuat + saturasi tinggi */
+    background: rgba(255, 255, 255, 0.52);
+    backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
+    -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
+
+    /* Tepi kaca: highlight atas, bayangan bawah, garis tipis */
+    border: none;
+    box-shadow:
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.55),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+        inset 0 -1.5px 1px rgba(255, 255, 255, 0.35),
+        0 0 0 0.5px rgba(0, 0, 0, 0.06),
+        0 10px 30px rgba(0, 0, 0, 0.14),
+        0 2px 8px rgba(0, 0, 0, 0.06);
+
+    margin: 0;
+    padding: 6px;
+    display: flex;
+    gap: 2px;
     align-items: center;
-    border-radius: 40px; 
-    
-    /* Smooth Scroll Snapping untuk interaksi sentuhan yang sempurna */
-    overflow-x: auto; 
+    border-radius: 999px;
+
+    overflow-x: auto;
     overflow-y: hidden;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none; 
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
 }
 .tab-nav::-webkit-scrollbar { display: none; }
 
-/* Mode Gelap yang Elegan */
-.dark-mode .tab-nav { 
-    background: linear-gradient(135deg, rgba(30,30,32,0.85), rgba(20,20,22,0.65));
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: 
-        0 20px 40px rgba(0, 0, 0, 0.5),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .tab-nav { background: rgba(250, 250, 252, 0.96); }
+    .dark-mode .tab-nav { background: rgba(32, 32, 35, 0.96); }
 }
 
-/* Tombol Menu */
+.dark-mode .tab-nav {
+    background: rgba(38, 38, 42, 0.5);
+    box-shadow:
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.2),
+        inset 0 -1.5px 1px rgba(255, 255, 255, 0.05),
+        0 0 0 0.5px rgba(0, 0, 0, 0.5),
+        0 14px 36px rgba(0, 0, 0, 0.55),
+        0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* Lensa kaca yang meluncur di belakang tab aktif (diatur oleh JS) */
+.tab-indicator {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 0;
+    width: 0;
+    border-radius: 999px;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    background: linear-gradient(180deg, rgba(118,118,128,0.20), rgba(118,118,128,0.12));
+    box-shadow:
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.55),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.9),
+        inset 0 -1px 1px rgba(0, 122, 255, 0.10),
+        0 2px 8px rgba(0, 0, 0, 0.08),
+        0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    will-change: transform, width;
+}
+.tab-indicator.ready {
+    transition:
+        transform 0.46s cubic-bezier(0.3, 1.08, 0.4, 1),
+        width 0.46s cubic-bezier(0.3, 1.08, 0.4, 1),
+        opacity 0.25s ease;
+}
+.tab-indicator.visible { opacity: 1; }
+
+.dark-mode .tab-indicator {
+    background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.10));
+    box-shadow:
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
+        inset 0 -1px 1px rgba(10, 132, 255, 0.18),
+        0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+/* Tombol menu */
 .tab-button {
-    scroll-snap-align: center; /* Mengunci posisi saat di-scroll */
-    background: transparent !important; 
-    border: none; 
-    padding: 8px 14px;
-    color: #8E8E93; /* Warna abu-abu standar Apple untuk menu non-aktif */
-    display: flex; 
-    flex-direction: column; 
-    align-items: center; 
+    position: relative;
+    z-index: 1;
+    scroll-snap-align: center;
+    background: transparent !important;
+    border: none;
+    padding: 7px 10px;
+    color: #6C6C70;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     cursor: pointer;
-    transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1);
-    border-radius: 24px;
+    border-radius: 999px;
     flex-shrink: 0;
-    min-width: 68px;
+    min-width: 64px;
     box-shadow: none !important;
+    outline: none;
+    transition: color 0.3s ease, transform 0.25s cubic-bezier(0.32, 1.25, 0.4, 1);
 }
+.dark-mode .tab-button { color: #A1A1A8; }
 
-/* Styling Ikon SVG (Lebih Tajam & Profesional) */
 .tab-button svg {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 2;
+    stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+    transition: transform 0.35s cubic-bezier(0.32, 1.25, 0.4, 1), stroke-width 0.25s ease;
 }
 
 .tab-button span {
     font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.2px;
+    letter-spacing: 0.1px;
+    line-height: 1.1;
+    white-space: nowrap;
 }
 
-/* Animasi & Warna Saat Menu Aktif (Active State) */
-.tab-button.active { 
-    color: #007AFF; /* Biru cerah khas iOS */
-    background: rgba(0, 122, 255, 0.1) !important; 
+/* Umpan balik sentuhan */
+.tab-button:active { transform: scale(0.92); }
+
+/* Tab aktif */
+.tab-button.active { color: var(--primary-color); }
+.dark-mode .tab-button.active { color: var(--primary-color); }
+.tab-button.active svg {
+    transform: scale(1.06);
+    stroke-width: 2.2;
 }
 
-.dark-mode .tab-button.active {
-    color: #0A84FF;
-    background: rgba(10, 132, 255, 0.15) !important;
+/* Mode geser (tahan lalu geser) — ringan: tanpa skala navbar, hanya lensa yang bergerak */
+.tab-nav {
+    touch-action: pan-x pan-y;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: box-shadow 0.3s ease;
 }
+.tab-indicator { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.tab-nav.dragging {
+    box-shadow:
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.6),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+        0 0 0 0.5px rgba(0, 0, 0, 0.06),
+        0 16px 40px rgba(0, 0, 0, 0.2);
+}
+.dark-mode .tab-nav.dragging {
+    box-shadow:
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.2),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.25),
+        0 0 0 0.5px rgba(0, 0, 0, 0.5),
+        0 20px 46px rgba(0, 0, 0, 0.6);
+}
+.tab-indicator.following {
+    transition: none !important;
+    will-change: transform;
+    background: linear-gradient(180deg, rgba(118,118,128,0.30), rgba(118,118,128,0.18));
+}
+.dark-mode .tab-indicator.following {
+    background: linear-gradient(180deg, rgba(255,255,255,0.32), rgba(255,255,255,0.16));
+}
+/* Saat digeser, tombol tidak boleh ikut mengecil/bergerak */
+.tab-nav.dragging .tab-button,
+.tab-nav.settling .tab-button { transform: none !important; }
+.tab-button.peek { color: var(--primary-color); }
+.tab-button.peek svg { transform: scale(1.12); stroke-width: 2.2; }
+.tab-nav.dragging .tab-button.active:not(.peek),
+.tab-nav.settling .tab-button.active:not(.peek) { color: #6C6C70; }
+.dark-mode .tab-nav.dragging .tab-button.active:not(.peek),
+.dark-mode .tab-nav.settling .tab-button.active:not(.peek) { color: #A1A1A8; }
+.tab-nav.dragging .tab-button.active:not(.peek) svg,
+.tab-nav.settling .tab-button.active:not(.peek) svg { transform: none; stroke-width: 1.8; }
 
-.tab-button.active svg { 
-    transform: translateY(-2px) scale(1.1); 
-    stroke-width: 2.5; /* Ikon menjadi lebih tebal saat diklik */
+@media (prefers-reduced-motion: reduce) {
+    .tab-indicator.ready,
+    .tab-button,
+    .tab-button svg { transition: none !important; }
 }
 
 /* --- 3. CARDS & LISTS --- */

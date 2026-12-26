@@ -1,0 +1,316 @@
+/* =====================================================================
+   My Garden — iOS 27 AUTH (v2.8.0)
+   Panel Masuk dan sheet Buat Akun. Dimuat paling akhir.
+   Hanya tampilan; id dan fungsi (handleLogin, handleRegister) tidak berubah.
+   ===================================================================== */
+
+/* ---------- Token khusus auth ---------- */
+#login-screen, #register-modal {
+    --auth-glass: rgba(255, 255, 255, 0.72);
+    --auth-hairline: rgba(60, 60, 67, 0.16);
+    --auth-label: #000;
+    --auth-secondary: rgba(60, 60, 67, 0.6);
+    --auth-accent: var(--ios-blue, #007AFF);
+    --auth-red: var(--ios-red, #FF3B30);
+}
+body.dark-mode #login-screen, body.dark-mode #register-modal {
+    --auth-glass: rgba(44, 44, 46, 0.72);
+    --auth-hairline: rgba(84, 84, 88, 0.65);
+    --auth-label: #fff;
+    --auth-secondary: rgba(235, 235, 245, 0.6);
+}
+
+/* ---------- Layar login ---------- */
+#login-screen {
+    /* display diatur oleh JS (openModal/closeModal), jangan diubah di sini */
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: calc(env(safe-area-inset-top, 0px) + 24px) 24px calc(env(safe-area-inset-bottom, 0px) + 24px) !important;
+    background: linear-gradient(160deg, #EAF6EC 0%, #EEF3FB 55%, #F4EEFA 100%) !important;
+    animation: none !important;
+    overflow: hidden auto;
+    color: var(--auth-label) !important;
+    font-family: var(--ios-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif);
+}
+body.dark-mode #login-screen {
+    background: linear-gradient(160deg, #0B1A14 0%, #0C1220 55%, #150E22 100%) !important;
+}
+
+/* Gumpalan warna lembut di belakang kaca */
+.auth-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.auth-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(64px);
+    opacity: 0.55;
+    will-change: transform;
+}
+.auth-blob.b1 { width: 300px; height: 300px; left: -90px; top: -70px; background: #34C759; animation: authFloat 16s ease-in-out infinite; }
+.auth-blob.b2 { width: 280px; height: 280px; right: -100px; top: 32%; background: #0A84FF; animation: authFloat 20s ease-in-out -6s infinite; }
+.auth-blob.b3 { width: 260px; height: 260px; left: 8%; bottom: -90px; background: #BF5AF2; animation: authFloat 18s ease-in-out -10s infinite; }
+body.dark-mode .auth-blob { opacity: 0.32; }
+@keyframes authFloat {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(28px, -22px) scale(1.08); }
+}
+
+.auth-shell {
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    margin: auto;
+    text-align: center;
+    animation: authIn 0.6s var(--ios-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+@keyframes authIn {
+    from { opacity: 0; transform: translateY(16px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.auth-shell.is-shake { animation: authShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+@keyframes authShake {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(4px); }
+    30%, 50%, 70% { transform: translateX(-7px); }
+    40%, 60% { transform: translateX(7px); }
+}
+
+/* Ikon aplikasi (squircle) */
+.auth-icon {
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 18px;
+    border-radius: 23%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(160deg, #5BD97A 0%, #30B65A 55%, #1F9D55 100%);
+    box-shadow: 0 14px 34px rgba(48, 182, 90, 0.38), inset 0 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 6px rgba(0, 0, 0, 0.12);
+}
+.auth-icon.is-small { width: 56px; height: 56px; margin-bottom: 12px; box-shadow: 0 8px 20px rgba(48, 182, 90, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
+
+.auth-title {
+    margin: 0 0 6px;
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    line-height: 1.1;
+    color: var(--auth-label) !important;
+}
+.auth-sub {
+    margin: 0 0 26px;
+    font-size: 17px;
+    line-height: 1.35;
+    color: var(--auth-secondary) !important;
+}
+.auth-error {
+    margin: -8px 0 14px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--auth-red) !important;
+}
+
+/* Grup input inset-grouped */
+.auth-group {
+    background: var(--auth-glass);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    border-radius: 16px;
+    border: 0.5px solid var(--auth-hairline);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06), inset 0 0.5px 0 rgba(255, 255, 255, 0.6);
+    overflow: hidden;
+    margin-bottom: 18px;
+    text-align: left;
+    transition: box-shadow 0.2s ease;
+}
+.auth-group:focus-within {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--auth-accent) 28%, transparent), 0 8px 28px rgba(0, 0, 0, 0.06);
+}
+.auth-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 54px;
+    padding: 0 8px 0 16px;
+    margin: 0;
+    box-sizing: border-box;
+    cursor: text;
+}
+.auth-row + .auth-row { border-top: 0.5px solid var(--auth-hairline); }
+.auth-ico {
+    flex: 0 0 auto;
+    display: flex;
+    color: var(--auth-secondary);
+    transition: color 0.2s ease;
+}
+.auth-row:focus-within .auth-ico { color: var(--auth-accent); }
+.auth-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto !important;
+    height: 54px;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    -webkit-appearance: none;
+    appearance: none;
+    font-family: inherit;
+    font-size: 17px !important;
+    color: var(--auth-label) !important;
+}
+.auth-field::placeholder { color: var(--auth-secondary); opacity: 1; }
+/* Cegah warna kuning autofill browser merusak tampilan */
+.auth-field:-webkit-autofill {
+    -webkit-text-fill-color: var(--auth-label);
+    transition: background-color 9999s ease-out 0s;
+}
+
+.auth-eye {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: var(--auth-secondary);
+    border-radius: 50%;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.auth-eye .eye-off { display: none; }
+.auth-eye.is-on { color: var(--auth-accent); }
+.auth-eye.is-on .eye-open { display: none; }
+.auth-eye.is-on .eye-off { display: block; }
+.auth-eye:active { background: rgba(120, 120, 128, 0.16); }
+
+/* Tombol */
+.auth-primary {
+    display: block;
+    width: 100%;
+    height: 52px;
+    margin: 0;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--auth-accent);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
+    color: #fff;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 24px color-mix(in srgb, var(--auth-accent) 34%, transparent);
+    cursor: pointer;
+    transition: transform 0.25s var(--ios-spring, cubic-bezier(0.32, 1.25, 0.4, 1)), opacity 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.auth-primary:active { transform: scale(0.97); opacity: 0.92; }
+
+.auth-secondary, .auth-link {
+    display: block;
+    width: 100%;
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: var(--auth-accent);
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.auth-link { padding: 16px 0 4px; }
+.auth-link:active, .auth-secondary:active { opacity: 0.55; }
+.auth-secondary {
+    height: 52px;
+    border-radius: 999px;
+    background: rgba(120, 120, 128, 0.14);
+}
+
+/* ---------- Sheet Buat Akun ---------- */
+#register-modal .modal-content.auth-sheet {
+    font-family: var(--ios-font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
+    padding: 14px 20px calc(22px + env(safe-area-inset-bottom, 0px)) !important;
+    text-align: center;
+}
+.auth-sheet-head { padding: 8px 0 18px; }
+.auth-sheet-head h2 {
+    margin: 0 0 4px !important;
+    font-size: 28px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.3px;
+    line-height: 1.15;
+    text-align: center;
+    color: var(--auth-label) !important;
+}
+.auth-sheet-head p {
+    margin: 0;
+    font-size: 15px;
+    color: var(--auth-secondary);
+}
+.auth-sheet .auth-group {
+    background: var(--ios-cell, rgba(255, 255, 255, 0.9));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+}
+.auth-sheet .auth-group:focus-within {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--auth-accent) 28%, transparent);
+}
+.auth-actions { display: flex; flex-direction: column; gap: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-blob, .auth-shell, .auth-shell.is-shake { animation: none !important; }
+    .auth-primary, .auth-group, .auth-ico { transition: none !important; }
+}
+
+/* ---------- v2.9: Liquid Glass ---------- */
+#login-screen .auth-shell { display: flex; flex-direction: column; flex: 1 0 auto; margin: 0 auto; }
+#login-screen .auth-icon { margin-top: auto; border-radius: 28%; }
+#login-screen .auth-title { font-size: 40px; letter-spacing: -0.8px; }
+.auth-card {
+    margin-top: auto;
+    padding: 14px 14px 6px;
+    border-radius: 36px;
+    background: linear-gradient(145deg, rgba(255,255,255,.62), rgba(255,255,255,.34));
+    -webkit-backdrop-filter: blur(36px) saturate(200%);
+    backdrop-filter: blur(36px) saturate(200%);
+    box-shadow: inset 1px 1px 1px rgba(255,255,255,.9), inset -1px -1px 1px rgba(255,255,255,.45), 0 24px 60px rgba(20,60,40,.14);
+}
+body.dark-mode .auth-card {
+    background: linear-gradient(145deg, rgba(70,70,76,.55), rgba(30,30,34,.42));
+    box-shadow: inset 1px 1px 1px rgba(255,255,255,.22), inset -1px -1px 1px rgba(255,255,255,.08), 0 24px 60px rgba(0,0,0,.45);
+}
+.auth-card .auth-group { border-radius: 22px; margin-bottom: 12px; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+#login-screen, #register-modal { --auth-accent: #1F8A4C; }
+body.dark-mode #login-screen, body.dark-mode #register-modal { --auth-accent: #30D158; }
+body.dark-mode #login-screen .auth-primary, body.dark-mode #register-modal .auth-primary { color: #05210F; }
+.auth-primary { height: 56px; }
+.auth-link { padding: 15px 0 9px; }
+.auth-foot { margin: 14px 0 auto; font-size: 13px; color: var(--auth-secondary); }
+#register-modal .modal-content.auth-sheet { border-radius: 38px 38px 0 0; max-height: 92dvh; }
+#register-modal .auth-group { border-radius: 22px; margin-bottom: 10px; }
+.auth-meter { display: flex; gap: 6px; margin: 0 6px 8px; }
+.auth-meter span { flex: 1; height: 5px; border-radius: 9px; background: rgba(120,120,128,.2); transition: background-color .25s; }
+.auth-meter[data-level="1"] span:nth-child(1) { background: #FF453A; }
+.auth-meter[data-level="2"] span:nth-child(-n+2) { background: #FF9F0A; }
+.auth-meter[data-level="3"] span { background: #30D158; }
+.auth-hint { margin: 0 6px 16px; font-size: 13px; text-align: left; color: var(--auth-secondary); }
+#register-modal .auth-error { margin: -6px 0 14px; }
+.auth-primary:focus-visible, .auth-link:focus-visible, .auth-secondary:focus-visible, .auth-eye:focus-visible { outline: 3px solid var(--auth-accent); outline-offset: 2px; }
+@media (prefers-reduced-transparency: reduce) {
+    .auth-card { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    body.dark-mode .auth-card { background: #1C1C1E; }
+}
+.auth-primary:disabled { opacity: .6; cursor: progress; }
+/* Kalahkan gaya input global agar kolom menyatu dengan grup */
+#login-screen .auth-group input.auth-field.auth-field,
+#register-modal .auth-group input.auth-field.auth-field {
+    background: transparent !important; border: 0 !important; border-radius: 0 !important;
+    box-shadow: none !important; padding: 0 !important; margin: 0 !important;
+}

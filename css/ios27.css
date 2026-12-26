@@ -1,0 +1,667 @@
+/* =====================================================================
+   My Garden — iOS 27 THEME LAYER  (v2.2.6)
+   File ini dimuat SETELAH style.css. Hanya mengubah tampilan (warna,
+   bentuk, bayangan, animasi). Tidak mengubah struktur / logika fitur.
+   Untuk kembali ke tampilan lama: hapus <link> css/ios27.css di index.html.
+   ===================================================================== */
+
+/* ---------- 1. TOKEN DESAIN ---------- */
+:root {
+    --ios-spring: cubic-bezier(0.32, 1.25, 0.4, 1);
+    --ios-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --r-card: 24px;
+    --r-widget: 28px;
+    --r-sheet: 34px;
+
+    --bg-color: #F2F2F7;
+    --secondary-bg: #E8E8ED;
+    --border-color: rgba(60, 60, 67, 0.16);
+
+    --glass: rgba(255, 255, 255, 0.62);
+    --glass-strong: rgba(255, 255, 255, 0.78);
+    --glass-sheet: rgba(255, 255, 255, 0.9);
+    --glass-line: rgba(255, 255, 255, 0.75);
+    --hairline: rgba(60, 60, 67, 0.12);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
+    --focus-ring: rgba(0, 122, 255, 0.28);
+}
+
+.dark-mode {
+    --border-color: rgba(255, 255, 255, 0.14);
+    --glass: rgba(44, 44, 48, 0.55);
+    --glass-strong: rgba(36, 36, 40, 0.7);
+    --glass-sheet: rgba(28, 28, 30, 0.9);
+    --glass-line: rgba(255, 255, 255, 0.14);
+    --hairline: rgba(255, 255, 255, 0.1);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.28);
+    --focus-ring: rgba(10, 132, 255, 0.4);
+}
+
+/* ---------- 2. DASAR ---------- */
+html { -webkit-text-size-adjust: 100%; }
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; }
+
+/* Cahaya lembut di belakang konten supaya kaca terlihat "hidup" */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(60% 38% at 12% 0%, rgba(10, 132, 255, 0.16), transparent 70%),
+        radial-gradient(48% 34% at 100% 28%, rgba(52, 199, 89, 0.12), transparent 70%),
+        radial-gradient(60% 40% at 0% 100%, rgba(175, 82, 222, 0.09), transparent 70%);
+}
+.dark-mode::before {
+    background:
+        radial-gradient(60% 38% at 12% 0%, rgba(10, 132, 255, 0.22), transparent 70%),
+        radial-gradient(48% 34% at 100% 28%, rgba(48, 209, 88, 0.14), transparent 70%),
+        radial-gradient(60% 40% at 0% 100%, rgba(191, 90, 242, 0.14), transparent 70%);
+}
+
+/* ---------- 3. HEADER & PENCARIAN ---------- */
+.dashboard-header {
+    background: var(--glass-strong) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(190%);
+    backdrop-filter: blur(30px) saturate(190%);
+    border-bottom: 0.5px solid var(--hairline) !important;
+    padding-top: max(14px, calc(env(safe-area-inset-top) + 6px)) !important;
+}
+.dark-mode .dashboard-header { background: var(--glass-strong) !important; }
+
+.profile-avatar {
+    border: none !important;
+    box-shadow: 0 0 0 2px var(--glass-line), 0 4px 14px rgba(0, 0, 0, 0.14);
+    transition: transform 0.35s var(--ios-spring);
+}
+.profile-avatar:active { transform: scale(0.92); }
+
+#add-record-btn,
+#settings-btn {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    border: none !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    background: var(--glass-strong) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow:
+        inset 0 0 0 0.5px var(--glass-line),
+        inset 0 1px 1px rgba(255, 255, 255, 0.5),
+        0 2px 10px rgba(0, 0, 0, 0.1) !important;
+    transition: transform 0.35s var(--ios-spring);
+}
+#add-record-btn:active,
+#settings-btn:active { transform: scale(0.88); }
+
+.ios-search-container {
+    border-radius: 22px;
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: var(--card-shadow), inset 0 0 0 0.5px var(--glass-line);
+    padding: 8px 10px 8px 16px;
+}
+#search-input {
+    border-radius: 14px !important;
+    padding: 11px 14px !important;
+}
+
+/* ---------- 4. KARTU & DAFTAR ---------- */
+.record-card,
+.finance-item-card,
+.dashboard-nav-card {
+    border: none !important;
+    border-radius: var(--r-card) !important;
+    box-shadow: var(--card-shadow), inset 0 0 0 0.5px var(--hairline);
+    transition: transform 0.4s var(--ios-spring), box-shadow 0.3s ease, background-color 0.2s ease;
+}
+.record-card { padding: 16px 18px; margin-bottom: 12px; }
+.record-card:active,
+.finance-item-card:active,
+.dashboard-nav-card:active { transform: scale(0.975); }
+
+.record-card.pinned {
+    border-left: none !important;
+    box-shadow: inset 4px 0 0 var(--primary-color), var(--card-shadow);
+}
+.detail-group {
+    border: none;
+    border-radius: var(--r-card);
+    box-shadow: var(--card-shadow);
+}
+.detail-row { border-bottom-color: var(--hairline); }
+
+.finance-card-premium {
+    border-radius: 30px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.finance-title { letter-spacing: -0.03em; }
+
+/* Widget dashboard */
+.ios-weather-card {
+    border-radius: 32px;
+    box-shadow: 0 18px 44px rgba(74, 144, 226, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    transition: transform 0.4s var(--ios-spring), background 0.5s ease;
+}
+.ios-weather-card:active { transform: scale(0.96); }
+
+.ios-datetime-widget,
+.ios-stat-card,
+.ios-list-group {
+    border-radius: var(--r-widget);
+    background: var(--glass-strong);
+    border: none;
+    box-shadow: var(--card-shadow), inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+body.dark-mode .ios-datetime-widget,
+body.dark-mode .ios-stat-card,
+body.dark-mode .ios-list-group {
+    background: var(--glass-strong);
+    border: none;
+}
+.ios-stat-card { transition: transform 0.4s var(--ios-spring); }
+.ios-icon-box {
+    border-radius: 16px;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+.stat-card { border-radius: var(--r-card) !important; }
+
+/* ---------- 5. CHIP & SEGMENTED CONTROL ---------- */
+.ios-chip {
+    border-radius: 999px;
+    background: var(--secondary-bg);
+    transition: transform 0.3s var(--ios-spring), background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+.ios-chip:active { transform: scale(0.94); }
+
+.ios-seg {
+    background: rgba(118, 118, 128, 0.14);
+    padding: 4px;
+    border-radius: 999px;
+    gap: 2px;
+}
+.ios-seg-item { border-radius: 999px; padding: 8px 16px; }
+.ios-seg-item.active {
+    background: #fff !important;
+    color: var(--primary-color) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    transform: none;
+}
+body.dark-mode .ios-seg { background: rgba(118, 118, 128, 0.26); }
+body.dark-mode .ios-seg-item.active {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #fff !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- 6. TOMBOL ---------- */
+.save-btn,
+.primary-action,
+.danger-btn,
+.secondary-action,
+.cancel-btn,
+.login-button {
+    border-radius: 999px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    transition: transform 0.35s var(--ios-spring), opacity 0.2s ease, filter 0.2s ease;
+}
+.save-btn,
+.primary-action,
+.login-button {
+    background-color: var(--primary-color);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px rgba(0, 122, 255, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px color-mix(in srgb, var(--primary-color) 32%, transparent);
+}
+.danger-btn {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 20px rgba(255, 59, 48, 0.25);
+}
+.save-btn:active,
+.primary-action:active,
+.danger-btn:active,
+.secondary-action:active,
+.cancel-btn:active,
+.login-button:active { transform: scale(0.97); opacity: 0.9; }
+
+.nav-btn {
+    border-radius: 14px;
+    border: none;
+    background: var(--glass-strong);
+    color: var(--text-color);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    box-shadow: inset 0 0 0 0.5px var(--glass-line), 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.main-action-btn, .close-btn { border-radius: 999px; }
+
+.ios-btn { border-radius: 20px; font-weight: 600; transition: transform 0.3s var(--ios-spring), background 0.2s; }
+.ios-btn:active { transform: scale(0.97); }
+
+/* ---------- 7. FORM ---------- */
+input:not([type="checkbox"]):not([type="file"]),
+select,
+textarea {
+    border-radius: 14px !important;
+    padding: 13px 16px !important;
+    transition: box-shadow 0.25s ease, background 0.25s ease;
+}
+input:not([type="checkbox"]):not([type="file"]):focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+label { font-weight: 600; margin-left: 4px; letter-spacing: 0.005em; }
+
+.login-input { border-radius: 16px !important; }
+
+/* ---------- 8. SHEET / MODAL ---------- */
+.modal {
+    background-color: rgba(0, 0, 0, 0.3);
+    -webkit-backdrop-filter: blur(14px) saturate(120%);
+    backdrop-filter: blur(14px) saturate(120%);
+}
+.modal-content {
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0 !important;
+    background: var(--glass-sheet);
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    backdrop-filter: blur(40px) saturate(180%);
+    box-shadow: 0 -12px 50px rgba(0, 0, 0, 0.18), inset 0 1px 0 var(--glass-line);
+    transition: transform 0.55s var(--ios-out);
+}
+.modal-content::before {
+    width: 38px;
+    height: 5px;
+    background: rgba(60, 60, 67, 0.3);
+}
+.dark-mode .modal-content::before { background: rgba(255, 255, 255, 0.3); }
+
+.profile-modal .profile-modal-content { border-radius: 28px; }
+.chat-header { border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+
+/* Menu foto profil (sheet kaca gelap) */
+#avatarMenu {
+    left: 12px !important;
+    right: 12px !important;
+    margin-bottom: calc(12px + env(safe-area-inset-bottom));
+    border-radius: 34px !important;
+    background: rgba(30, 30, 34, 0.78) !important;
+    -webkit-backdrop-filter: blur(40px) saturate(180%) !important;
+    backdrop-filter: blur(40px) saturate(180%) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    transition: bottom 0.5s var(--ios-out) !important;
+}
+
+/* ---------- 9. PENGATURAN ---------- */
+.settings-group h3 {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    margin-left: 18px;
+}
+.settings-list {
+    border: none;
+    border-radius: var(--r-card);
+    box-shadow: var(--card-shadow), inset 0 0 0 0.5px var(--hairline);
+}
+.setting-item {
+    padding: 15px 18px;
+    border-bottom-color: var(--hairline);
+    transition: background 0.15s ease;
+}
+.setting-item:active { background: rgba(118, 118, 128, 0.12); }
+.setting-action button { border-radius: 999px; padding: 6px 14px; font-weight: 600; }
+
+/* Saklar gaya iOS */
+.switch { width: 51px; height: 31px; }
+.slider { border-radius: 999px; background-color: rgba(120, 120, 128, 0.32); transition: background-color 0.3s ease; }
+.slider:before {
+    height: 27px;
+    width: 27px;
+    left: 2px;
+    bottom: 2px;
+    background-color: #fff;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+    transition: transform 0.4s var(--ios-spring);
+}
+input:checked + .slider:before { transform: translateX(20px); }
+
+/* ---------- 10. ASISTEN AI / CHAT ---------- */
+.chat-bubble { border-radius: 22px; }
+.chat-message.user .chat-bubble {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0));
+    border-bottom-right-radius: 6px;
+}
+.chat-message.ai .chat-bubble { border-bottom-left-radius: 6px; }
+.chat-input-area {
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    background-color: var(--glass-strong);
+}
+#chat-input { border-radius: 999px !important; }
+#chat-send-btn { transition: transform 0.3s var(--ios-spring), opacity 0.1s; }
+#chat-send-btn:active { transform: scale(0.88); }
+
+/* ---------- 11. LOGIN ---------- */
+#login-screen {
+    background: linear-gradient(135deg, #e0f7fa, #e8f5e9, #e3f2fd, #f3e5f5);
+    background-size: 300% 300%;
+    animation: iosAurora 18s ease-in-out infinite;
+}
+.dark-mode #login-screen {
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364, #1b1b3a);
+    background-size: 300% 300%;
+}
+.login-container {
+    border-radius: 36px;
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    backdrop-filter: blur(40px) saturate(180%);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+@keyframes iosAurora {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+
+/* ---------- 12. ANIMASI HALAMAN ---------- */
+@keyframes iosPageIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes iosItemIn {
+    from { opacity: 0; transform: translateY(18px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.page-animate { animation: iosPageIn 0.55s var(--ios-out) both; }
+.item-animate { animation: iosItemIn 0.6s var(--ios-out) forwards; }
+.item-animate:nth-child(2) { animation-delay: 0.04s; }
+.item-animate:nth-child(3) { animation-delay: 0.08s; }
+.item-animate:nth-child(4) { animation-delay: 0.12s; }
+.item-animate:nth-child(5) { animation-delay: 0.16s; }
+.item-animate:nth-child(6) { animation-delay: 0.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+    .page-animate, .item-animate, #login-screen { animation: none !important; }
+    .item-animate { opacity: 1; }
+}
+
+
+/* =====================================================================
+   13. PEROMBAKAN HALAMAN (v2.2.7)
+   ===================================================================== */
+
+/* Warna ikon tambahan */
+.bg-pink   { background: linear-gradient(135deg, #FF6482, #FF2D55); }
+.bg-red    { background: linear-gradient(135deg, #FF6B5E, #FF3B30); }
+.bg-teal   { background: linear-gradient(135deg, #5AD1E6, #30B0C7); }
+.bg-indigo { background: linear-gradient(135deg, #7D7AFF, #5856D6); }
+.bg-gray   { background: linear-gradient(135deg, #A1A1A8, #6C6C70); }
+
+/* Judul halaman besar */
+.ios-page-head { padding: 6px 20px 14px; }
+.ios-page-head h1 {
+    margin: 0;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    color: var(--text-color);
+}
+.ios-page-head p {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--secondary-text-color);
+    font-weight: 500;
+}
+.ios-page-head.set-title { padding-bottom: 12px; }
+
+/* Judul bagian */
+.ios-section-title { font-size: 22px; letter-spacing: -0.03em; }
+#reminders-list-container > h3 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin: 26px 16px 12px;
+}
+#header-part h2,
+#map-menu-container h2 {
+    font-size: 34px !important;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+}
+
+/* Tombol tambah di halaman daftar: tinted capsule */
+#garden-list > .list-container > .primary-action,
+#poison-list > .list-container > .primary-action,
+#fertilizer-list > .list-container > .primary-action,
+#gallery-view > .list-container > .primary-action {
+    background-image: none;
+    background-color: color-mix(in srgb, var(--primary-color) 14%, transparent);
+    color: var(--primary-color);
+    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--primary-color) 28%, transparent);
+    font-weight: 700;
+}
+
+/* Ikon kartu daftar */
+.rc-ico {
+    width: 46px;
+    height: 46px;
+    border-radius: 15px;
+    flex-shrink: 0;
+    margin-right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    background: rgba(118, 118, 128, 0.14);
+    box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.5);
+}
+.tint-green  { background: rgba(52, 199, 89, 0.18); }
+.tint-blue   { background: rgba(0, 122, 255, 0.16); }
+.tint-orange { background: rgba(255, 149, 0, 0.18); }
+.tint-yellow { background: rgba(255, 204, 0, 0.22); }
+.tint-purple { background: rgba(175, 82, 222, 0.16); }
+.tint-teal   { background: rgba(48, 176, 199, 0.18); }
+.tint-red    { background: rgba(255, 59, 48, 0.16); }
+.record-card h3 { letter-spacing: -0.02em; }
+.record-card .action-buttons { margin-left: 10px; }
+
+/* Aksi cepat (dashboard) */
+#quick-actions-container { margin: 0 16px 14px; }
+.qa-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+.qa-item {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    font: inherit;
+    color: var(--text-color);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 4px 12px;
+    border-radius: 24px;
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: var(--card-shadow), inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    transition: transform 0.35s var(--ios-spring);
+    -webkit-tap-highlight-color: transparent;
+}
+.qa-item:active { transform: scale(0.92); }
+.qa-ico {
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+.qa-label { font-size: 11.5px; font-weight: 600; letter-spacing: -0.01em; }
+
+/* Kartu profil di Pengaturan */
+.set-hero {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 0 15px 26px;
+    padding: 18px;
+    border-radius: 28px;
+    cursor: pointer;
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: var(--card-shadow), inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    transition: transform 0.35s var(--ios-spring);
+}
+.set-hero:active { transform: scale(0.98); }
+.set-hero-avatar {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background-color: var(--secondary-bg);
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: 700;
+    box-shadow: 0 0 0 3px var(--glass-line), 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+.set-hero-text { flex: 1; min-width: 0; }
+.set-hero-name { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
+.set-hero-sub { margin-top: 3px; font-size: 14px; color: var(--secondary-text-color); font-weight: 500; }
+
+/* Baris pengaturan dengan ikon */
+.setting-item { gap: 14px; justify-content: flex-start; }
+.setting-item > label:not(.switch) { flex: 1; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
+.setting-item .switch { margin-left: auto; flex-shrink: 0; }
+.setting-action { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
+.set-ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4);
+}
+.set-chev { color: var(--secondary-text-color); font-size: 22px; line-height: 1; opacity: 0.7; font-weight: 400; }
+.set-chev-text { color: var(--secondary-text-color); font-size: 15px; }
+
+/* Pemilih warna aksen */
+.set-accent-item { align-items: flex-start; cursor: default; }
+.set-accent-body { flex: 1; min-width: 0; }
+.set-accent-body > label { display: block; margin-bottom: 10px; font-size: 16px; font-weight: 500; }
+.accent-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.accent-dot {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 30px;
+    height: 30px;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    background: var(--dot) !important;
+    cursor: pointer;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 3px 8px rgba(0, 0, 0, 0.18);
+    transition: transform 0.35s var(--ios-spring), box-shadow 0.25s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.accent-dot:active { transform: scale(0.88); }
+.accent-dot.selected {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 3px var(--card-bg), 0 0 0 5px var(--dot), 0 3px 10px rgba(0, 0, 0, 0.2);
+}
+
+/* Galeri gaya Foto iOS */
+#gallery-grid {
+    gap: 6px !important;
+    padding: 0 16px !important;
+}
+.gallery-item {
+    border-radius: 16px !important;
+    overflow: hidden;
+    box-shadow: var(--card-shadow);
+    transition: transform 0.35s var(--ios-spring);
+}
+.gallery-item:active { transform: scale(0.96); }
+
+/* Peta: tombol bawaan lebih halus */
+#map-menu-container .primary-action,
+#map-menu-container .secondary-action { padding: 13px 16px; }
+#map-canvas-area { border-radius: 24px !important; box-shadow: var(--card-shadow); }
+
+/* Keuangan */
+.finance-header-glass {
+    -webkit-backdrop-filter: blur(30px) saturate(190%);
+    backdrop-filter: blur(30px) saturate(190%);
+}
+
+/* Toast & dialog */
+#toast, .toast {
+    border-radius: 999px !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+}
+
+/* ---- Penyempurnaan tahap akhir ---- */
+.ios-page-head { padding-top: 16px; }
+
+/* Filter di halaman Catatan: kapsul kaca, select tanpa kotak ganda */
+#garden-filter-part > div > div,
+#date-part > div > div {
+    border: none !important;
+    border-radius: 18px !important;
+    background: var(--glass-strong) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: var(--card-shadow), inset 0 0 0 0.5px var(--glass-line);
+    padding: 12px 16px !important;
+}
+#garden-filter-part select,
+#date-part select {
+    padding: 0 !important;
+    background: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+#custom-date-part input[type="date"] { padding: 10px 12px !important; }
+
+/* Kartu tersemat: cincin aksen, bukan garis tepi */
+.record-card.pinned {
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary-color) 55%, transparent), var(--card-shadow);
+}
+
+/* Tombol di halaman Peta */
+#map-menu-container .primary-action,
+#map-menu-container .secondary-action {
+    flex: 1;
+    white-space: nowrap;
+    font-size: 15px;
+    padding: 13px 10px;
+}
+#map-menu-container { padding-top: 8px; }

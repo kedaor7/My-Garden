@@ -1,0 +1,298 @@
+/* =====================================================================
+   My Garden — iOS 27 NATIVE LAYER (v2.4.0)
+   Lapisan terakhir: tipografi SF, judul besar, daftar inset-grouped,
+   baris pengaturan, navbar kaca, search bar iOS, dan token sistem.
+   Hanya mengubah tampilan. Struktur dan logika tidak diubah.
+   ===================================================================== */
+
+/* ---------- 1. Token sistem iOS ---------- */
+:root {
+    --ios-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+    --ios-label: #000000;
+    --ios-secondary: rgba(60, 60, 67, 0.6);
+    --ios-tertiary: rgba(60, 60, 67, 0.3);
+    --ios-group-bg: #F2F2F7;
+    --ios-cell: #FFFFFF;
+    --ios-fill: rgba(120, 120, 128, 0.12);
+    --ios-separator: rgba(60, 60, 67, 0.16);
+    --ios-blue: #007AFF;
+    --ios-red: #FF3B30;
+}
+body.dark-mode {
+    --ios-label: #FFFFFF;
+    --ios-secondary: rgba(235, 235, 245, 0.6);
+    --ios-tertiary: rgba(235, 235, 245, 0.3);
+    --ios-group-bg: #000000;
+    --ios-cell: #1C1C1E;
+    --ios-fill: rgba(120, 120, 128, 0.32);
+    --ios-separator: rgba(84, 84, 88, 0.65);
+    --ios-blue: #0A84FF;
+    --ios-red: #FF453A;
+}
+
+html, body, button, input, select, textarea {
+    font-family: var(--ios-font);
+    -webkit-font-smoothing: antialiased;
+}
+body { background: var(--ios-group-bg) !important; color: var(--ios-label); }
+.list-container, #content-container { font-variant-numeric: tabular-nums; }
+
+/* ---------- 2. Judul halaman besar (Large Title) ---------- */
+.ios-page-head {
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px 4px !important;
+}
+.ios-page-head h1 {
+    font-size: 34px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.4px !important;
+    line-height: 1.1 !important;
+    color: var(--ios-label) !important;
+    margin: 0 0 4px !important;
+}
+.ios-page-head p {
+    font-size: 15px !important;
+    color: var(--ios-secondary) !important;
+    margin: 0 !important;
+}
+
+/* Judul seksi kecil kapital (gaya grouped table iOS) */
+.ios-section-title {
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    text-transform: uppercase;
+    letter-spacing: -0.08px;
+    color: var(--ios-secondary) !important;
+    padding: 22px 32px 6px !important;
+}
+
+/* ---------- 3. Search bar iOS ----------
+   Kontainer = kapsul abu-abu; ikon dan kolom ketik sejajar di dalamnya (flex),
+   bukan lagi ikon absolut yang bergeser dari padding lapisan lama. */
+.ios-search-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    box-sizing: border-box;
+    margin: 8px 16px 10px !important;
+    padding: 0 10px !important;
+    border-radius: 12px !important;
+    background: var(--ios-fill) !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    position: relative;
+    transition: box-shadow 0.2s ease;
+}
+.ios-search-container:focus-within {
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.25) !important;
+}
+.ios-search-icon {
+    position: static !important;
+    transform: none !important;
+    flex: 0 0 auto;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    font-size: 0 !important;
+    opacity: 1 !important;
+    color: var(--ios-secondary) !important;
+    pointer-events: none;
+}
+.ios-search-icon svg { width: 16px; height: 16px; display: block; }
+#search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--ios-label) !important;
+    font-size: 17px !important;
+    line-height: normal;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+#search-input:focus { box-shadow: none !important; outline: none !important; }
+#search-input::placeholder { color: var(--ios-secondary); }
+
+/* ---------- 4. Daftar inset-grouped (kartu & baris) ---------- */
+.record-card, .garden-card, .poison-card, .fertilizer-card, .ios-stat-card,
+.dashboard-nav-card, .finance-item, .finance-row {
+    background: var(--ios-cell) !important;
+    border: none !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+}
+.record-card + .record-card { margin-top: 0 !important; }
+
+/* Baris pengaturan: inset grouped dengan pemisah 0.5 px */
+.settings-group {
+    background: var(--ios-cell) !important;
+    border-radius: 12px !important;
+    margin: 0 16px 24px !important;
+    overflow: hidden;
+}
+.setting-item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 11px 16px !important;
+    background: transparent !important;
+    border-bottom: 0.5px solid var(--ios-separator);
+}
+.setting-item:last-child { border-bottom: none; }
+.setting-item:active { background: var(--ios-fill); }
+
+/* Baris detail (label kiri, nilai kanan) */
+.detail-group {
+    background: var(--ios-cell) !important;
+    border-radius: 12px !important;
+    margin: 0 16px 16px !important;
+    overflow: hidden;
+}
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 11px 16px !important;
+    border-bottom: 0.5px solid var(--ios-separator);
+}
+.detail-row:last-child { border-bottom: none; }
+.detail-label { color: var(--ios-label) !important; font-size: 17px; }
+.detail-value { color: var(--ios-secondary) !important; font-size: 17px; text-align: right; }
+
+/* ---------- 5. Chip & tombol ---------- */
+.ios-chip {
+    border-radius: 999px !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    padding: 7px 14px !important;
+    background: var(--ios-fill) !important;
+    color: var(--ios-label) !important;
+    border: none !important;
+}
+.ios-chip.active {
+    background: var(--ios-label) !important;
+    color: var(--ios-cell) !important;
+}
+body.dark-mode .ios-chip.active { background: #FFFFFF !important; color: #000 !important; }
+
+.primary-action, .save-btn {
+    border-radius: 14px !important;
+    font-size: 17px !important;
+    font-weight: 600 !important;
+    background: var(--ios-blue) !important;
+    color: #FFFFFF !important;
+    border: none !important;
+}
+.cancel-btn, .secondary-action {
+    border-radius: 14px !important;
+    font-size: 17px !important;
+    font-weight: 600 !important;
+    background: var(--ios-fill) !important;
+    color: var(--ios-blue) !important;
+    border: none !important;
+}
+.danger-btn {
+    border-radius: 14px !important;
+    font-size: 17px !important;
+    font-weight: 600 !important;
+    background: var(--ios-red) !important;
+    color: #FFFFFF !important;
+    border: none !important;
+}
+
+/* ---------- 6. Input & form ---------- */
+.form-group label {
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    color: var(--ios-secondary) !important;
+    margin: 0 0 6px 16px !important;
+    text-transform: none;
+}
+.form-group input, .form-group select, .form-group textarea {
+    font-size: 17px !important;
+    border-radius: 12px !important;
+    background: var(--ios-cell) !important;
+    border: none !important;
+    color: var(--ios-label) !important;
+}
+
+/* ---------- 7. Tab bar (navbar bawah kaca) ---------- */
+.tab-nav {
+    border-radius: 999px !important;
+    background: rgba(249, 249, 249, 0.82) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(190%) !important;
+    backdrop-filter: blur(30px) saturate(190%) !important;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12), inset 0 0.5px 0 rgba(255,255,255,0.7) !important;
+    border: 0.5px solid rgba(60, 60, 67, 0.12) !important;
+}
+body.dark-mode .tab-nav {
+    background: rgba(28, 28, 30, 0.8) !important;
+    border-color: rgba(255,255,255,0.1) !important;
+}
+.tab-button span {
+    font-size: 10px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.1px;
+}
+
+/* ---------- 8. Sheet & dialog ---------- */
+.modal-content {
+    font-family: var(--ios-font);
+}
+.modal-content h2 {
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    text-align: center;
+    color: var(--ios-label) !important;
+}
+
+/* ---------- 9. Kosong & pemisah umum ---------- */
+hr, .divider { border: none; border-top: 0.5px solid var(--ios-separator); }
+
+/* ---------- 10. Safe area di sisi atas header ---------- */
+.dashboard-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+    background: rgba(242, 242, 247, 0.85);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    position: sticky;
+    top: 0;
+    z-index: 800;
+}
+body.dark-mode .dashboard-header { background: rgba(0, 0, 0, 0.8); }
+
+@media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0.01ms !important; }
+}
+
+
+/* ---------- Penanda catatan yang disematkan (pin) ---------- */
+.record-card { position: relative; }
+.record-card.pinned {
+    background: color-mix(in srgb, #FF9500 10%, var(--ios-cell)) !important;
+    box-shadow: inset 4px 0 0 #FF9500 !important;
+}
+body.dark-mode .record-card.pinned {
+    background: color-mix(in srgb, #FF9F0A 14%, var(--ios-cell)) !important;
+    box-shadow: inset 4px 0 0 #FF9F0A !important;
+}
+.pin-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 6px;
+    color: #FF9500;
+    vertical-align: -2px;
+    transform: rotate(35deg);
+}
+body.dark-mode .pin-badge { color: #FF9F0A; }
+.pin-badge svg { width: 14px; height: 14px; display: block; }
