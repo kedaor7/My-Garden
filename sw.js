@@ -4,7 +4,7 @@
    ========================================= */
 
 const APP_NAME = 'Catatan Tanaman';
-const CACHE_NAME = 'tanaman-cache-v81';
+const CACHE_NAME = 'tanaman-cache-v82';
 
 // Daftar file yang akan disimpan untuk mode offline
 const ASSETS_TO_CACHE = [
