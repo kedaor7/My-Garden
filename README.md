@@ -1,6 +1,6 @@
 # 🪴 My Garden
 
-**Version 3.1.0 [Latest]**
+**Version 3.1.1 [Latest]**
 
 A beautiful, feature-rich Progressive Web Application (PWA) and Android app designed to help farmers, hobbyists and gardening enthusiasts manage their gardens effortlessly. Built with a modern, iOS-inspired interface, it brings all your gardening needs into one place.
 
