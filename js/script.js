@@ -2598,7 +2598,7 @@ settingsView.innerHTML = `
 
     <div style="text-align: center; margin-top: 30px; margin-bottom: 20px; opacity: 0.6;">
         <p style="font-size: 12px; color: var(--secondary-text-color); margin: 0; font-weight: 500;">
-            My Garden v3.1.0 · Developed by Randa ©2025
+            My Garden v3.1.1 · Developed by Randa ©2025
         </p>
     </div>
 `;
@@ -4644,7 +4644,7 @@ async function exportData() {
             format: 'my-garden-backup',
             formatVersion: 1,
             exportDate: new Date().toISOString(),
-            appVersion: '3.1.0',
+            appVersion: '3.1.1',
             username: loggedInUsername,
             financeFiles
         });
@@ -7245,11 +7245,10 @@ async function handleGallerySubmit(e) {
     let url = document.getElementById('gallery-photo-url').value;
     if (!plantName || (!file && !url)) { showCustomDialog('Error', 'Nama Tanaman dan Foto (File atau URL) wajib diisi.'); return; }
     if(file) {
-         url = await new Promise((resolve, reject) => { 
-            const reader = new FileReader(); const image = new Image();
-            reader.onloadend = () => { image.onload = () => resolve(reader.result); image.onerror = () => reject(new Error('File bukan gambar valid.')); image.src = reader.result; }; 
-            reader.onerror = reject; reader.readAsDataURL(file); 
-        });
+        const local = URL.createObjectURL(file);
+        try { url = await shrinkImage(local, 2048, 0.88); }
+        catch (err) { showCustomDialog('Error', 'File bukan gambar valid.'); return; }
+        finally { URL.revokeObjectURL(local); }
     }
     galleryPhotos.unshift({id:Date.now().toString(), plantName, photoUrl:url, date: new Date().toISOString().slice(0, 10)});
     saveGalleryPhotos(); closeModal('gallery-add-modal'); renderContent('Galeri Tanaman'); showCustomDialog('Berhasil', 'Foto berhasil ditambahkan ke galeri.');
@@ -7282,7 +7281,14 @@ function renderGallery() {
         const item = document.createElement('div');
         item.className = 'gallery-item';
         const highlightedPlantName = highlightText(p.plantName, searchValue);
-        item.innerHTML = `<img src="${p.photoUrl}" alt="${p.plantName}" onclick="previewPhoto('${p.photoUrl}','${highlightedPlantName}')"><div class="gallery-actions"><button onclick="event.stopPropagation();deleteGalleryPhoto('${p.id}')">X</button></div>`;
+        item.innerHTML = `<img loading="lazy" decoding="async" alt="${mapEscape(p.plantName)}"><div class="gallery-actions"><button type="button">X</button></div>`;
+        const img = item.querySelector('img');
+        img.fullUrl = p.photoUrl;
+        // kotak galeri cukup memakai gambar kecil; foto asli dibuka saat diketuk
+        if (p.thumb) img.src = p.thumb;
+        else queueThumb(p, img);
+        img.addEventListener('click', () => window.previewPhoto(p.photoUrl, mapEscape(p.plantName)));
+        item.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); deleteGalleryPhoto(p.id); });
         grid.appendChild(item);
     });
 }
@@ -9805,4 +9811,47 @@ function readWithProgress(file, onProgress) {
         reader.onerror = () => reject(new Error('File tidak bisa dibaca.'));
         reader.readAsArrayBuffer(file);
     });
+}
+
+/* v3.1.1 — galeri ringan: thumbnail dibuat sekali lalu disimpan */
+function shrinkImage(src, max, quality) {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+        if (!src.startsWith('data:') && !src.startsWith('blob:')) image.crossOrigin = 'anonymous';
+        image.onload = () => {
+            try {
+                const k = Math.min(1, max / Math.max(image.width, image.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(image.width * k));
+                canvas.height = Math.max(1, Math.round(image.height * k));
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/jpeg', quality));
+            } catch (err) { reject(err); }
+        };
+        image.onerror = () => reject(new Error('Gambar tidak bisa dibaca'));
+        image.src = src;
+    });
+}
+var thumbQueue = [], thumbBusy = false;
+function queueThumb(photo, img) {
+    thumbQueue.push({ photo, img, owner: loggedInUsername });
+    if (!thumbBusy) makeThumbs();
+}
+async function makeThumbs() {
+    thumbBusy = true;
+    let made = 0;
+    while (thumbQueue.length) {
+        const { photo, img, owner } = thumbQueue.shift();
+        if (owner !== loggedInUsername) continue;
+        try {
+            if (!photo.thumb) { photo.thumb = await shrinkImage(photo.photoUrl, 360, 0.72); made++; }
+            img.src = photo.thumb;
+        } catch (err) { img.src = photo.photoUrl; }
+        await new Promise(resolve => setTimeout(resolve, 16)); // beri layar kesempatan menggambar
+    }
+    thumbBusy = false;
+    if (made) await saveGalleryPhotos();
 }

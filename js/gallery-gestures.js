@@ -51,7 +51,7 @@
     };
 
     function attach(img, url) {
-        const list = [...document.querySelectorAll('#gallery-grid img')].map(i => i.getAttribute('src'));
+        const list = [...document.querySelectorAll('#gallery-grid img')].map(i => i.fullUrl);
         const at = list.indexOf(url);
         const box = document.createElement('div');
         box.className = 'pz';
